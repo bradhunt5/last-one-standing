@@ -17,9 +17,12 @@ for the live part. Setup takes about 10 minutes, no card needed.
 - Each question has a countdown (10 to 60 seconds, you choose). Players get one tap, no changing their mind.
 - The host presses **Reveal**: the right answer lights up, with how many people picked each option.
 - Everyone still in who got it wrong or didn't answer is out. Players who are out can still watch along on their phone.
-- If *nobody* still in gets a question right, everyone survives that round (so you never end with zero players).
-- The game ends when one player is left, or when you run out of questions (everyone still in shares the win).
-  You can also press **End game** at any point.
+- If two or more are still in and *none* of them get a question right, they all survive that round.
+- When only one player is left, they're the winner, but they keep playing to see how far they can go.
+  Their run ends at their first wrong answer or after the last question. Either way they're the winner,
+  and the final screen shows how far they got ("Made it to question 8 of 11", or a perfect run).
+- If you run out of questions with several still in, they share the win.
+  You can also press **End game** at any point (everyone still in shares the win).
 
 Host keyboard shortcut: **Space** (or Enter / →) presses the big button, so you can run it with a presentation clicker.
 
@@ -42,12 +45,13 @@ Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%
 The correct answers stay in the host's browser and are only sent out at the moment you press Reveal,
 so nobody can find them by poking at the page.
 
-## Try it now (demo mode)
+## Rehearse (demo mode)
 
-With no Firebase settings, the game runs in demo mode: it works between tabs of one browser on
-one computer. Use it to rehearse:
+Add `?demo` to the host address (for example `.../host.html?demo`) to rehearse without using Firebase.
+Demo mode works between tabs of one browser on one computer, and the join link it shows keeps
+`&demo` on the end. (It is also what you get if `config.js` has no Firebase settings.)
 
-1. Open `host.html`, click **Use sample questions**, then **Create game room**.
+1. Open `host.html?demo`, click **Use sample questions**, then **Create game room**.
 2. Click **+ 25 test bots** a few times to get to 100 players (bots answer by themselves, right about 80% of the time).
 3. Optionally open the join link in another tab to play along as a person.
 4. Press **Start game** and step through it.

@@ -23,7 +23,7 @@
   }
 
   const alivePlayers = () => { const out = (G && G.out) || {}; return players.filter(p => !(p.id in out)); };
-  const joinUrl = () => new URL('index.html?room=' + code, location.href).href;
+  const joinUrl = () => new URL('index.html?room=' + code + (Store.forcedDemo ? '&demo' : ''), location.href).href;
   const modeBadge = () => store.mode === 'demo'
     ? '<span class="pill demo" title="No Firebase config yet, so players must be other tabs in this browser">Demo mode · this browser only</span>'
     : '<span class="pill live">● Online</span>';
@@ -232,8 +232,9 @@
       (a === correct ? right : wrong).push(p);
     });
     const out = { ...G.out };
-    // if nobody left got it right, nobody goes out (otherwise there'd be no winner)
-    const reprieve = right.length === 0 && alive.length > 0;
+    // If several are left and none of them get it right, they all survive.
+    // A lone survivor gets no safety net: a wrong answer ends their run.
+    const reprieve = right.length === 0 && alive.length > 1;
     if (!reprieve) wrong.forEach(p => { out[p.id] = i; });
     const stats = { counts, answered, right: right.length, wrong: reprieve ? 0 : wrong.length, before: alive.length, after: reprieve ? alive.length : right.length };
     patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after });
@@ -241,14 +242,16 @@
 
   function next() {
     const alive = alivePlayers();
-    if (alive.length <= 1 || G.qIndex >= gameQs.length - 1) finish();
+    if (alive.length === 0 || G.qIndex >= gameQs.length - 1) finish();
     else askQuestion(G.qIndex + 1);
   }
 
   function finish() {
     clearBots();
-    const alive = alivePlayers();
-    patch({ phase: 'over', winners: alive.map(p => p.name), winnerIds: alive.map(p => p.id), aliveCount: alive.length });
+    let winners = alivePlayers();
+    // a lone survivor who has just been knocked out is still the last one standing
+    if (!winners.length) winners = players.filter(p => G.out[p.id] === G.qIndex);
+    patch({ phase: 'over', winners: winners.map(p => p.name), winnerIds: winners.map(p => p.id), aliveCount: alivePlayers().length });
   }
 
   function endGame() {
@@ -411,11 +414,21 @@
     } else {
       const pct = st.before ? Math.round(st.right / st.before * 100) : 0;
       const goneNow = players.filter(p => G.out[p.id] === i).map(p => p.name);
-      status = G.reprieve
-        ? '<div class="result">😅 Nobody got that one, so <b class="warn">everyone survives!</b></div>'
-        : `<div><div class="result"><b>${pct}%</b> got it right · <b class="bad">${st.wrong}</b> knocked out · <b class="good">${st.after}</b> still in</div>
+      const lastQ = i >= gameQs.length - 1;
+      const survivor = st.after === 1 ? alivePlayers()[0] : null;
+      if (G.reprieve) {
+        status = '<div class="result">😅 Nobody got that one, so <b class="warn">everyone survives!</b></div>';
+      } else if (st.before === 1) {
+        // a lone survivor's solo run
+        status = st.after
+          ? `<div class="result">✅ <b class="good">${esc(survivor ? survivor.name : '')}</b> is still going${lastQ ? ' and has answered every question!' : `, ${gameQs.length - i - 1} question${gameQs.length - i - 1 === 1 ? '' : 's'} to go`}</div>`
+          : `<div class="result">💥 <b class="bad">${esc(goneNow[0] || '')}</b> is out on question ${i + 1} of ${gameQs.length}</div>`;
+      } else {
+        status = `<div><div class="result"><b>${pct}%</b> got it right · <b class="bad">${st.wrong}</b> knocked out · <b class="good">${st.after}</b> still in</div>
+           ${survivor && !lastQ ? `<div class="knocked">🔥 <b>${esc(survivor.name)}</b> is the last one standing, and plays on to the final question</div>` : ''}
            ${goneNow.length ? `<div class="knocked">Out: ${goneNow.slice(0, 40).map(esc).join(', ')}${goneNow.length > 40 ? ` and ${goneNow.length - 40} more` : ''}</div>` : ''}</div>`;
-      const label = st.after <= 1 ? 'Crown the winner 👑' : (i >= gameQs.length - 1 ? 'See the winners 👑' : 'Next question →');
+      }
+      const label = (st.after === 0 || lastQ) ? (st.after > 1 ? 'See the winners 👑' : 'Crown the winner 👑') : 'Next question →';
       btn = `<button class="btn btn-primary btn-xl" data-act="next" data-primary>${label}</button>`;
     }
 
@@ -459,10 +472,11 @@
       <div class="over wrap-wide">
         <div class="crown">👑</div>
         <div class="upper muted">${names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
-        <h1 class="winner-name">${title}</h1>
+        <h1 class="winner-name" style="margin-bottom:8px">${title}</h1>
+        <p class="result" style="margin:0 0 26px">${runText(G, out)}</p>
         <div class="card standings">
           <h3>How far everyone got</h3>
-          <ol>${sorted.map(p => `<li><span>${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${winIds.has(p.id) ? '🏆 Winner' : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) : '')}</span></li>`).join('')}</ol>
+          <ol>${sorted.map(p => `<li><span>${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${winIds.has(p.id) ? '🏆 Winner' + (out[p.id] != null ? ' · out on Q' + (out[p.id] + 1) : '') : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) : '')}</span></li>`).join('')}</ol>
         </div>
         <div class="row" style="justify-content:center;margin-top:20px"><button class="btn btn-ghost" data-act="new">Set up a new game</button></div>
       </div>`;

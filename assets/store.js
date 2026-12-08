@@ -96,9 +96,11 @@
   }
 
   window.Store = {
+    // add ?demo to the address to rehearse in one browser without touching Firebase
+    forcedDemo: new URLSearchParams(location.search).has('demo'),
     init() {
       const cfg = window.FIREBASE_CONFIG;
-      return cfg && cfg.projectId ? firebaseStore(cfg) : Promise.resolve(demoStore());
+      return cfg && cfg.projectId && !this.forcedDemo ? firebaseStore(cfg) : Promise.resolve(demoStore());
     },
   };
 })();

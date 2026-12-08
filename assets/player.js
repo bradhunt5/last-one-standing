@@ -154,7 +154,8 @@
   function topBar() {
     const out = G && G.out && G.out[me] != null;
     let status = '';
-    if (G && G.phase !== 'lobby') status = out ? '<span class="pill out">Out</span>' : '<span class="pill live">Still in</span>';
+    if (G && G.phase === 'over' && (G.winnerIds || []).includes(me)) status = '<span class="pill strong">👑 Winner</span>';
+    else if (G && G.phase !== 'lobby') status = out ? '<span class="pill out">Out</span>' : '<span class="pill live">Still in</span>';
     return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<span class="pill">${esc(code)}</span></div></div>`;
   }
 
@@ -213,7 +214,18 @@
     } else if (G.phase === 'reveal') {
       const st = G.stats || {};
       let head;
-      if (out[me] === i) {
+      const toGo = G.total - i - 1;
+      if (out[me] === i && st.before === 1) {
+        // the lone survivor's run has ended, but they're still the winner
+        document.body.dataset.mood = 'warn';
+        head = `<div class="big-emoji">💥</div><div class="verdict warn">Out on question ${i + 1}</div>
+          <p>${mine ? `You said <b>${mine}</b>, the answer was <b>${G.correct}</b>.` : `You didn't answer in time.`}
+          But you're still the last one standing 👑</p>`;
+      } else if (out[me] == null && st.before === 1) {
+        document.body.dataset.mood = 'good';
+        head = `<div class="big-emoji">🔥</div><div class="verdict good">Correct!</div>
+          <p>${toGo ? `You're the only one left. ${toGo} question${toGo === 1 ? '' : 's'} to go!` : 'You answered every question!'}</p>`;
+      } else if (out[me] === i) {
         document.body.dataset.mood = 'bad';
         head = `<div class="big-emoji">💥</div><div class="verdict bad">You're out!</div>
           <p>${mine ? `You said <b>${mine}</b>, the answer was <b>${G.correct}</b>.` : `You didn't answer in time.`}</p>`;
@@ -223,7 +235,9 @@
           head = '<div class="big-emoji">😅</div><div class="verdict warn">Phew!</div><p>Nobody got that one, so everyone survives.</p>';
         } else {
           document.body.dataset.mood = 'good';
-          head = '<div class="big-emoji">🎉</div><div class="verdict good">Correct!</div><p>You\'re through to the next question.</p>';
+          head = `<div class="big-emoji">🎉</div><div class="verdict good">Correct!</div><p>${
+            st.after === 1 ? (toGo ? `You're the last one standing! Keep going: ${toGo} question${toGo === 1 ? '' : 's'} left.` : 'You\'re the last one standing!')
+              : 'You\'re through to the next question.'}</p>`;
         }
       } else {
         head = `<div class="verdict" style="font-size:30px">The answer was ${G.correct}</div><p class="muted">You're out, but keep playing along.</p>`;
@@ -239,11 +253,13 @@
         document.body.dataset.mood = 'good';
         body = `<div class="p-center"><div class="big-emoji">👑</div>
           <div class="verdict good">${names.length > 1 ? 'Joint winner!' : 'You win!'}</div>
-          <p>${names.length > 1 ? `You share the crown with ${names.length - 1} other${names.length > 2 ? 's' : ''}.` : 'The last one standing. Take a bow.'}</p></div>`;
+          <p>${names.length > 1 ? `You share the crown with ${names.length - 1} other${names.length > 2 ? 's' : ''}.` : 'The last one standing. Take a bow.'}</p>
+          <p class="muted">${runText(G, out)}</p></div>`;
       } else {
         const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
         body = `<div class="p-center"><div class="big-emoji">🏁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
           <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown || 'Nobody'}</div>
+          <p class="muted">${runText(G, out)}</p>
           ${isOut ? `<p class="muted">You made it to question ${out[me] + 1}. Thanks for playing!</p>` : ''}
           <button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
       }

@@ -35,6 +35,16 @@ function friendlyError(e) {
   return (e && e.message) || m;
 }
 
+// How far the winner(s) got, for the game-over screens.
+function runText(G, out) {
+  const ids = G.winnerIds || [];
+  if (!ids.length) return '';
+  const wentOut = ids.map(id => out[id]).find(v => v != null);
+  if (wentOut != null) return `Made it to question ${wentOut + 1} of ${G.total}`;
+  if (G.qIndex >= G.total - 1) return ids.length > 1 ? `Answered all ${G.total} questions` : `Answered all ${G.total} questions. A perfect run! 🔥`;
+  return `Game ended after question ${G.qIndex + 1} of ${G.total}`;
+}
+
 // ---- Questions: CSV / TSV (pasted from Excel or Sheets) --------------------
 
 function parseDelimited(text, delim) {
