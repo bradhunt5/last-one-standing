@@ -189,6 +189,8 @@ code { background: var(--bg-2); padding: 1px 6px; border-radius: 6px; font-size:
 .player .wrap { max-width: 560px; padding: 14px 16px 40px; }
 .p-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 18px; }
 .p-bar .row0 { display: flex; gap: 6px; flex: none; }
+.sound-btn { cursor: pointer; font-size: 16px; padding: 4px 10px; }
+.btn.off { opacity: .55; text-decoration: line-through; }
 .p-name { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-center { min-height: 72vh; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 10px; }
 .join-form { width: 100%; text-align: left; margin-top: 10px; }

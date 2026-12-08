@@ -27,6 +27,12 @@
   const modeBadge = () => store.mode === 'demo'
     ? '<span class="pill demo" title="No Firebase config yet, so players must be other tabs in this browser">Demo mode · this browser only</span>'
     : '<span class="pill live">● Online</span>';
+  const pref = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
+  const soundButtons = () => `
+    <button class="btn btn-ghost btn-sm ${Sfx.enabled ? '' : 'off'}" data-act="sfx" title="Countdown sound effects">${Sfx.enabled ? '🔊' : '🔇'} Effects</button>
+    <button class="btn btn-ghost btn-sm ${Music.enabled ? '' : 'off'}" data-act="music" title="Background Christmas music">🎵 Music</button>`;
+  const hostSounds = countdownSounds();
   const logo = (cls = '') => `<div class="logo ${cls}"><i aria-hidden="true">🎄</i>LAST <span>ELF</span> STANDING</div>`;
 
   // ---------- boot ----------
@@ -40,6 +46,8 @@
     const saved = loadLocal();
     draftQs = Array.isArray(saved.draftQs) ? saved.draftQs : [];
     duration = saved.duration || 20;
+    Sfx.setEnabled(pref('lots-sfx') !== 'off');
+    Music.setEnabled(pref('lots-music') !== 'off');
     let resumable = null;
     if (saved.code && Array.isArray(saved.gameQs) && saved.gameQs.length) {
       try {
@@ -56,6 +64,7 @@
   // ---------- setup screen ----------
   function renderSetup(resumable) {
     G = null; code = null;
+    Music.setWanted(false);
     const phaseText = g => g.phase === 'lobby' ? 'waiting in the lobby' : `on question ${g.qIndex + 1} of ${g.total}`;
     app.innerHTML = `
       <div class="setup wrap">
@@ -312,7 +321,9 @@
 
   // ---------- input ----------
   async function onClick(e) {
+    Sfx.unlock(); Music.kick();
     const b = e.target.closest('[data-act]');
+    if (b && (b.dataset.act === 'sfx' || b.dataset.act === 'music')) { toggleSound(b.dataset.act); return; }
     if (!b || busy) return;
     busy = true;
     try {
@@ -335,7 +346,19 @@
     }
   }
 
+  function toggleSound(which) {
+    const S = which === 'sfx' ? Sfx : Music;
+    S.setEnabled(!S.enabled);
+    setPref('lots-' + which, S.enabled ? 'on' : 'off');
+    if (which === 'sfx' && Sfx.enabled) Sfx.ding();
+    $$(`[data-act="${which}"]`).forEach(btn => {
+      btn.classList.toggle('off', !S.enabled);
+      if (which === 'sfx') btn.textContent = (Sfx.enabled ? '🔊' : '🔇') + ' Effects';
+    });
+  }
+
   function onKey(e) {
+    Sfx.unlock(); Music.kick();
     if (e.target.closest('input, textarea, button, a')) return;
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
       const b = app.querySelector('[data-primary]');
@@ -350,6 +373,7 @@
   }
 
   function draw() {
+    Music.setWanted(!!G && G.phase !== 'question');
     if (!G) return;
     if (G.phase === 'lobby') drawLobby();
     else if (G.phase === 'over') drawOver();
@@ -361,7 +385,7 @@
     const url = joinUrl();
     app.innerHTML = `
       <div class="lobby wrap-wide">
-        <header class="brand">${logo()}<div class="topstats">${modeBadge()}</div></header>
+        <header class="brand">${logo()}<div class="topstats">${soundButtons()}${modeBadge()}</div></header>
         <div class="lobby-grid">
           <div class="card join-card">
             <div class="upper muted">Scan to join</div>
@@ -448,6 +472,7 @@
             <span class="pill">Room ${esc(code)}</span>
             <span class="pill">Question ${i + 1} / ${G.total}</span>
             <span class="pill strong">${rev ? st.after : alive.length} still in</span>
+            ${soundButtons()}
             <button class="btn btn-ghost btn-sm" data-act="end">End game</button>
           </div>
         </header>
@@ -495,9 +520,10 @@
     if (!G || G.phase !== 'question') { document.body.classList.remove('hurry'); return; }
     const ms = G.endsAt - Date.now();
     const el = document.getElementById('timer');
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const lvl = countdownLevel(s, G.duration);
+    hostSounds(G.qIndex, s, lvl, G.duration);
     if (el) {
-      const s = Math.max(0, Math.ceil(ms / 1000));
-      const lvl = countdownLevel(s, G.duration);
       el.firstElementChild.textContent = s;
       el.style.setProperty('--p', Math.max(0, Math.min(1, ms / (G.duration * 1000))).toFixed(3));
       if (el.dataset.lvl !== lvl) {

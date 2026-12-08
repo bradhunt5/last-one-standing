@@ -18,6 +18,8 @@
     try { store = await Store.init(); }
     catch (e) { app.innerHTML = center(`<h2>Couldn't connect</h2><p class="muted">${esc(friendlyError(e))}</p>`); return; }
     me = store.uid;
+    // countdown sounds are off on phones unless the player turns them on (100 phones beeping in one room is a lot)
+    try { Sfx.setEnabled(localStorage.getItem('lots-sfx-player') === 'on'); } catch (e) { Sfx.setEnabled(false); }
     app.addEventListener('click', onClick);
     app.addEventListener('submit', onSubmit);
     setInterval(tick, 100);
@@ -79,7 +81,19 @@
       code = c; answers = {};
       enter();
     } catch (err) {
-      errEl.textContent = friendlyError(err);
+      let msg = friendlyError(err);
+      // Firebase said no: usually the host pressed Start just as this player tapped Join.
+      // Re-check the room and explain in player terms rather than showing a setup message.
+      if (/permission/i.test(String((err && (err.code || err.message)) || ''))) {
+        msg = "Couldn't join just then. Please try again.";
+        try {
+          const g2 = await store.getGame(c);
+          if (!g2) msg = `There's no game with the code ${c}. Check the big screen.`;
+          else if (g2.kicked && g2.kicked[me]) msg = 'The host has removed you from this game.';
+          else if (g2.phase !== 'lobby') msg = 'That game has already started. Catch the next one!';
+        } catch (e2) { /* keep the generic message */ }
+      }
+      errEl.textContent = msg;
       btn.disabled = false; btn.textContent = 'Join game';
     }
   }
@@ -132,11 +146,27 @@
   }
 
   function onClick(e) {
+    Sfx.unlock();
     const opt = e.target.closest('[data-a]');
     if (opt && !opt.disabled) { answer(opt.dataset.a); return; }
     const act = e.target.closest('[data-act]');
     if (act && act.dataset.act === 'leave') leave();
+    if (act && act.dataset.act === 'sfx') toggleSound();
   }
+
+  function toggleSound() {
+    Sfx.setEnabled(!Sfx.enabled);
+    try { localStorage.setItem('lots-sfx-player', Sfx.enabled ? 'on' : 'off'); } catch (err) { /* ignore */ }
+    if (Sfx.enabled) Sfx.ding();
+    document.querySelectorAll('[data-act="sfx"]').forEach(b => {
+      b.textContent = Sfx.enabled ? '🔊' : '🔇';
+      b.setAttribute('aria-label', Sfx.enabled ? 'Sound on' : 'Sound off');
+    });
+    const hint = document.getElementById('soundhint');
+    if (hint) hint.textContent = Sfx.enabled ? 'Countdown sounds on 🔊' : 'Tap 🔇 at the top for countdown sounds';
+  }
+
+  const playerSounds = countdownSounds();
 
   // Countdown urgency: calm → gentle pulse → red flashing → frantic.
   const timerLevel = s => countdownLevel(s, G.duration);
@@ -152,9 +182,10 @@
     if (!G || G.phase !== 'question') { document.body.classList.remove('hurry'); return; }
     const el = document.getElementById('ptimer');
     const rem = remaining();
+    const s = Math.max(0, Math.ceil(rem / 1000));
+    const lvl = timerLevel(s);
+    playerSounds(G.qIndex, s, lvl, G.duration);
     if (el) {
-      const s = Math.max(0, Math.ceil(rem / 1000));
-      const lvl = timerLevel(s);
       el.firstElementChild.textContent = s;
       el.style.setProperty('--p', Math.max(0, Math.min(1, rem / (G.duration * 1000))).toFixed(3));
       if (el.dataset.lvl !== lvl) {
@@ -174,7 +205,7 @@
     let status = '';
     if (G && G.phase === 'over' && (G.winnerIds || []).includes(me)) status = '<span class="pill strong">👑 Winner</span>';
     else if (G && G.phase !== 'lobby') status = out ? '<span class="pill out">Out</span>' : '<span class="pill live">Still in</span>';
-    return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<span class="pill">${esc(code)}</span></div></div>`;
+    return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<button class="pill sound-btn" data-act="sfx" aria-label="${Sfx.enabled ? 'Sound on' : 'Sound off'}">${Sfx.enabled ? '🔊' : '🔇'}</button><span class="pill">${esc(code)}</span></div></div>`;
   }
 
   function optionsHtml(cls, interactive, mine, correct) {
@@ -209,6 +240,7 @@
         <div class="verdict">You're in!</div>
         <p class="muted">Look for <b>${esc(name)}</b> on the big screen.</p>
         <div class="banner" style="width:100%">Waiting for the host to start<span class="dots"></span>
+          <div class="muted" id="soundhint" style="font-weight:600;margin-top:4px">${Sfx.enabled ? 'Countdown sounds on 🔊' : 'Tap 🔇 at the top for countdown sounds'}</div>
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
     } else if (G.phase === 'question' || G.phase === 'locked') {
