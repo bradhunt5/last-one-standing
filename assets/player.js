@@ -139,13 +139,7 @@
   }
 
   // Countdown urgency: calm → gentle pulse → red flashing → frantic.
-  function timerLevel(s) {
-    if (s <= 0) return 'done';
-    if (s <= 3) return 'crit';
-    if (s <= 5) return 'danger';
-    if (s <= Math.min(10, Math.ceil(G.duration / 2))) return 'warn';
-    return '';
-  }
+  const timerLevel = s => countdownLevel(s, G.duration);
 
   function timerHtml(rem) {
     const s = Math.max(0, Math.ceil(rem / 1000));

@@ -35,6 +35,16 @@ function friendlyError(e) {
   return (e && e.message) || m;
 }
 
+// Countdown urgency stages, shared by the big screen and the phones:
+// calm → gentle pulse → red flashing → frantic.
+function countdownLevel(s, duration) {
+  if (s <= 0) return 'done';
+  if (s <= 3) return 'crit';
+  if (s <= 5) return 'danger';
+  if (s <= Math.min(10, Math.ceil(duration / 2))) return 'warn';
+  return '';
+}
+
 // How far the winner(s) got, for the game-over screens.
 function runText(G, out) {
   const ids = G.winnerIds || [];

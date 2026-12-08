@@ -49,7 +49,7 @@
     }
     app.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey);
-    setInterval(tick, 200);
+    setInterval(tick, 100);
     renderSetup(resumable);
   }
 
@@ -175,11 +175,19 @@
         if (G && G.phase === 'lobby' && G.playerCount !== players.length) patch({ playerCount: players.length });
       }, 2000);
     }
-    if (G.phase === 'question' && !autoLockTimer) {
+    if (G.phase === 'question') {
       const alive = alivePlayers();
       const answered = alive.filter(p => p.q === G.qIndex && p.answer).length;
-      if (alive.length && answered >= alive.length) {
+      if (alive.length && answered >= alive.length && !autoLockTimer) {
         autoLockTimer = setTimeout(() => { autoLockTimer = null; if (G && G.phase === 'question') lock(); }, 1200);
+      }
+      // update just the counter, so the countdown's pulse isn't restarted by a redraw on every answer
+      const el = document.getElementById('answered');
+      if (el && !renderTimer) {
+        el.textContent = answered;
+        document.getElementById('alivecount').textContent = alive.length;
+        document.getElementById('aprog').style.width = (alive.length ? answered / alive.length * 100 : 0) + '%';
+        return;
       }
     }
     render();
@@ -406,7 +414,7 @@
     if (G.phase === 'question') {
       const pct = alive.length ? answered / alive.length * 100 : 0;
       status = `<div class="timer" id="timer"><span>${G.duration}</span></div>
-        <div><div><b>${answered}</b> of ${alive.length} answered</div><div class="progress"><i style="width:${pct}%"></i></div></div>`;
+        <div><div><b id="answered">${answered}</b> of <span id="alivecount">${alive.length}</span> answered</div><div class="progress"><i id="aprog" style="width:${pct}%"></i></div></div>`;
       btn = '<button class="btn btn-ghost btn-xl" data-act="lock" data-primary>Lock answers now</button>';
     } else if (G.phase === 'locked') {
       status = `<div>🔒 Answers locked · <b>${answered}</b> of ${alive.length} answered</div>`;
@@ -484,14 +492,22 @@
 
   // timer + auto-lock
   function tick() {
-    if (!G || G.phase !== 'question') return;
+    if (!G || G.phase !== 'question') { document.body.classList.remove('hurry'); return; }
     const ms = G.endsAt - Date.now();
     const el = document.getElementById('timer');
     if (el) {
       const s = Math.max(0, Math.ceil(ms / 1000));
+      const lvl = countdownLevel(s, G.duration);
       el.firstElementChild.textContent = s;
-      el.style.setProperty('--p', Math.max(0, Math.min(1, ms / (G.duration * 1000))));
-      el.classList.toggle('urgent', s <= 5);
+      el.style.setProperty('--p', Math.max(0, Math.min(1, ms / (G.duration * 1000))).toFixed(3));
+      if (el.dataset.lvl !== lvl) {
+        // only change the class when the stage changes, so the pulse doesn't restart every tick
+        el.className = 'timer ' + lvl;
+        el.dataset.lvl = lvl;
+      }
+      document.body.classList.toggle('hurry', lvl === 'crit');
+    } else {
+      document.body.classList.remove('hurry');
     }
     // a second of grace for phones that saw the question a moment late
     if (ms < -1000) lock();
