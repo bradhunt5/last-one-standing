@@ -1,0 +1,12 @@
+question,A,B,C,D,answer,label
+Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%
+Which word can be made using all the letters of HEART?,EARTH,HEATER,THEIR,TREAT,A,80%
+"What comes next: 2, 4, 8, 16, ...?",20,24,32,30,C,70%
+How many months of the year have 28 days?,1,2,6,12,D,60%
+"In a race, you overtake the person in second place. What position are you in now?",First,Second,Third,Last,B,50%
+"A bat and a ball cost £1.10 in total. The bat costs £1 more than the ball. How much is the ball?",10p,5p,1p,15p,B,40%
+"If 5 machines take 5 minutes to make 5 widgets, how long would 100 machines take to make 100 widgets?",5 minutes,100 minutes,20 minutes,1 minute,A,30%
+"What letter comes next: O, T, T, F, F, S, S, ...?",E,N,T,S,A,20%
+"Mary's father has five daughters: Nana, Nene, Nini and Nono. What is the fifth daughter called?",Nunu,Mary,Nina,Nanu,B,10%
+"A patch of lily pads doubles in size every day. It covers the whole lake on day 48. On which day did it cover half the lake?",Day 24,Day 47,Day 46,Day 12,B,5%
+"If you write out every whole number from 1 to 100, how many times do you write the digit 9?",10,11,19,20,D,1%

@@ -1,0 +1,487 @@
+// Host screen: load questions, open a room, run the game. Put this on the big screen.
+// The host's browser is the referee: it holds the correct answers and decides who is out.
+(function () {
+  'use strict';
+  const LS_KEY = 'lots-host-v1';
+  const app = document.getElementById('app');
+  const BOT_NAMES = ['Ada', 'Brunel', 'Curie', 'Darwin', 'Euler', 'Faraday', 'Gauss', 'Hopper', 'Ibn Sina', 'Joule', 'Kepler',
+    'Lovelace', 'Maxwell', 'Newton', 'Ohm', 'Pascal', 'Quant', 'Rosalind', 'Sagan', 'Turing', 'Uhura', 'Volta', 'Watt', 'Xena', 'Yuri', 'Zuse'];
+
+  let store = null;
+  let draftQs = [];   // questions on the setup screen
+  let gameQs = [];    // questions locked in for the running game (the answers only live here)
+  let duration = 20;
+  let code = null, G = null, players = [];
+  let unsubPlayers = null, botTimers = [], countTimer = null, autoLockTimer = null, renderTimer = null, busy = false;
+
+  // ---------- persistence (so a refresh doesn't lose the game) ----------
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ code, draftQs, gameQs, duration })); } catch (e) { /* private mode */ }
+  }
+  function loadLocal() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; }
+  }
+
+  const alivePlayers = () => { const out = (G && G.out) || {}; return players.filter(p => !(p.id in out)); };
+  const joinUrl = () => new URL('index.html?room=' + code, location.href).href;
+  const modeBadge = () => store.mode === 'demo'
+    ? '<span class="pill demo" title="No Firebase config yet, so players must be other tabs in this browser">Demo mode · this browser only</span>'
+    : '<span class="pill live">● Online</span>';
+  const logo = (cls = '') => `<div class="logo ${cls}">LAST<span>ONE</span>STANDING</div>`;
+
+  // ---------- boot ----------
+  async function boot() {
+    app.innerHTML = '<div class="center-screen"><div class="spinner"></div><p class="muted">Connecting…</p></div>';
+    try { store = await Store.init(); }
+    catch (e) {
+      app.innerHTML = `<div class="center-screen"><h2>Couldn't connect</h2><p class="muted">${esc(friendlyError(e))}</p></div>`;
+      return;
+    }
+    const saved = loadLocal();
+    draftQs = Array.isArray(saved.draftQs) ? saved.draftQs : [];
+    duration = saved.duration || 20;
+    let resumable = null;
+    if (saved.code && Array.isArray(saved.gameQs) && saved.gameQs.length) {
+      try {
+        const g = await store.getGame(saved.code);
+        if (g && g.hostUid === store.uid && g.phase !== 'over') resumable = { code: saved.code, g, qs: saved.gameQs };
+      } catch (e) { /* ignore */ }
+    }
+    app.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey);
+    setInterval(tick, 200);
+    renderSetup(resumable);
+  }
+
+  // ---------- setup screen ----------
+  function renderSetup(resumable) {
+    G = null; code = null;
+    const phaseText = g => g.phase === 'lobby' ? 'waiting in the lobby' : `on question ${g.qIndex + 1} of ${g.total}`;
+    app.innerHTML = `
+      <div class="setup wrap">
+        <header class="brand">${logo()} ${modeBadge()}</header>
+        ${resumable ? `<div class="card resume"><div>Game <b>${esc(resumable.code)}</b> is still running (${phaseText(resumable.g)}).</div>
+          <button class="btn btn-primary" id="resume">Resume that game</button></div>` : ''}
+        <section class="card">
+          <h2>1. Load your questions</h2>
+          <p class="muted">One question per row: <code>question, A, B, C, D, answer, label</code>. The answer is the letter of the right option.
+          The label is optional (for example <code>90%</code>) and shows above the question. You can paste straight from Excel or Google Sheets.</p>
+          <textarea id="qtext" spellcheck="false" placeholder="question,A,B,C,D,answer,label&#10;Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%">${draftQs.length ? esc(toCSV(draftQs)) : ''}</textarea>
+          <div class="row">
+            <label class="btn btn-ghost">Load CSV file…<input type="file" id="qfile" accept=".csv,.tsv,.txt" hidden></label>
+            <button class="btn btn-ghost" id="sample">Use sample questions</button>
+            <a class="btn btn-ghost" href="questions.csv" download>Download template</a>
+          </div>
+          <div id="qstatus"></div>
+        </section>
+        <section class="card">
+          <h2>2. Time per question</h2>
+          <div class="row" id="durs">${[10, 15, 20, 30, 45, 60].map(s => `<button class="chip-btn ${s === duration ? 'on' : ''}" data-s="${s}">${s}s</button>`).join('')}</div>
+        </section>
+        <button class="btn btn-primary btn-xl" id="create">Create game room →</button>
+        ${store.mode === 'demo' ? `<p class="foot-note">Demo mode: no Firebase settings in <code>config.js</code> yet. You can rehearse with test bots
+          and with player tabs in this same browser. Phones need the Firebase setup in the README.</p>` : ''}
+      </div>`;
+    const ta = $('#qtext');
+    const update = () => {
+      const { questions, errors } = parseQuestions(ta.value);
+      draftQs = questions;
+      saveLocal();
+      showQStatus(questions, errors);
+    };
+    ta.addEventListener('input', update);
+    $('#qfile').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      ta.value = await f.text();
+      e.target.value = '';
+      update();
+    });
+    $('#sample').addEventListener('click', () => { ta.value = SAMPLE_CSV; update(); });
+    $$('#durs .chip-btn').forEach(b => b.addEventListener('click', () => {
+      duration = +b.dataset.s;
+      saveLocal();
+      $$('#durs .chip-btn').forEach(x => x.classList.toggle('on', x === b));
+    }));
+    $('#create').addEventListener('click', createRoom);
+    if (resumable) $('#resume').addEventListener('click', () => resume(resumable));
+    update();
+  }
+
+  function showQStatus(qs, errors) {
+    let h = qs.length
+      ? `<p class="ok" style="margin-top:14px">✓ ${qs.length} question${qs.length === 1 ? '' : 's'} ready</p>`
+      : '<p class="muted" style="margin-top:14px">No questions loaded yet.</p>';
+    if (errors.length) h += `<p class="err">${errors.slice(0, 6).map(esc).join('<br>')}${errors.length > 6 ? `<br>…and ${errors.length - 6} more` : ''}</p>`;
+    if (qs.length) {
+      h += `<div class="qlist"><table>${qs.map((q, i) => `<tr>
+        <td class="muted">${i + 1}</td>
+        <td>${q.label ? `<span class="pill sm">${esc(q.label)}</span> ` : ''}${esc(q.q)}</td>
+        <td class="ok">${q.ans}: ${esc(q.opts[LETTERS.indexOf(q.ans)])}</td></tr>`).join('')}</table></div>`;
+    }
+    $('#qstatus').innerHTML = h;
+    $('#create').disabled = !qs.length;
+  }
+
+  async function createRoom() {
+    if (!draftQs.length) return;
+    const btn = $('#create');
+    btn.disabled = true;
+    btn.textContent = 'Creating room…';
+    try {
+      let c = null;
+      for (let i = 0; i < 8 && !c; i++) { const t = makeCode(); if (!(await store.getGame(t))) c = t; }
+      if (!c) throw new Error('Could not find a free room code. Try again.');
+      const g = {
+        hostUid: store.uid, phase: 'lobby', createdAt: Date.now(),
+        qIndex: -1, total: draftQs.length, duration, question: null, correct: null, endsAt: 0,
+        out: {}, kicked: {}, reprieve: false, stats: null,
+        playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
+      };
+      await store.createGame(c, g);
+      code = c; G = g; players = []; gameQs = draftQs.slice();
+      saveLocal();
+      startWatching();
+      render();
+    } catch (e) {
+      toast(friendlyError(e), 'bad');
+      btn.disabled = false;
+      btn.textContent = 'Create game room →';
+    }
+  }
+
+  function resume(r) {
+    code = r.code; G = r.g; gameQs = r.qs;
+    saveLocal();
+    startWatching();
+    render();
+  }
+
+  function startWatching() {
+    if (unsubPlayers) unsubPlayers();
+    unsubPlayers = store.watchPlayers(code, list => {
+      const kicked = (G && G.kicked) || {};
+      players = list.filter(p => !kicked[p.id]).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      onPlayers();
+    }, e => toast(friendlyError(e), 'bad'));
+  }
+
+  function onPlayers() {
+    if (!G) return;
+    if (G.phase === 'lobby' && !countTimer) {
+      // tell the phones how many have joined, at most every couple of seconds
+      countTimer = setTimeout(() => {
+        countTimer = null;
+        if (G && G.phase === 'lobby' && G.playerCount !== players.length) patch({ playerCount: players.length });
+      }, 2000);
+    }
+    if (G.phase === 'question' && !autoLockTimer) {
+      const alive = alivePlayers();
+      const answered = alive.filter(p => p.q === G.qIndex && p.answer).length;
+      if (alive.length && answered >= alive.length) {
+        autoLockTimer = setTimeout(() => { autoLockTimer = null; if (G && G.phase === 'question') lock(); }, 1200);
+      }
+    }
+    render();
+  }
+
+  async function patch(p) {
+    G = { ...G, ...p };
+    render();
+    try { await store.updateGame(code, p); }
+    catch (e) { toast(friendlyError(e), 'bad'); }
+  }
+
+  // ---------- game flow ----------
+  function startGame() {
+    if (!players.length) return;
+    askQuestion(0);
+  }
+
+  function askQuestion(i) {
+    clearBots();
+    const q = gameQs[i];
+    const alive = alivePlayers();
+    patch({
+      phase: 'question', qIndex: i,
+      question: { text: q.q, options: q.opts, label: q.label || '' },
+      correct: null, reprieve: false, stats: null,
+      endsAt: Date.now() + G.duration * 1000,
+      aliveCount: alive.length, playerCount: players.length,
+    });
+    runBots(i);
+  }
+
+  function lock() {
+    if (!G || G.phase !== 'question') return;
+    clearBots();
+    clearTimeout(autoLockTimer); autoLockTimer = null;
+    patch({ phase: 'locked' });
+  }
+
+  function reveal() {
+    const i = G.qIndex;
+    const correct = gameQs[i].ans;
+    const alive = alivePlayers();
+    const counts = { A: 0, B: 0, C: 0, D: 0 };
+    let answered = 0;
+    const right = [], wrong = [];
+    alive.forEach(p => {
+      const a = p.q === i ? p.answer : null;
+      if (a && counts[a] != null) { counts[a]++; answered++; }
+      (a === correct ? right : wrong).push(p);
+    });
+    const out = { ...G.out };
+    // if nobody left got it right, nobody goes out (otherwise there'd be no winner)
+    const reprieve = right.length === 0 && alive.length > 0;
+    if (!reprieve) wrong.forEach(p => { out[p.id] = i; });
+    const stats = { counts, answered, right: right.length, wrong: reprieve ? 0 : wrong.length, before: alive.length, after: reprieve ? alive.length : right.length };
+    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after });
+  }
+
+  function next() {
+    const alive = alivePlayers();
+    if (alive.length <= 1 || G.qIndex >= gameQs.length - 1) finish();
+    else askQuestion(G.qIndex + 1);
+  }
+
+  function finish() {
+    clearBots();
+    const alive = alivePlayers();
+    patch({ phase: 'over', winners: alive.map(p => p.name), winnerIds: alive.map(p => p.id), aliveCount: alive.length });
+  }
+
+  function endGame() {
+    if (confirm('End the game now? Everyone still in will share the win.')) finish();
+  }
+
+  function newGame() {
+    if (unsubPlayers) { unsubPlayers(); unsubPlayers = null; }
+    clearBots();
+    players = []; gameQs = [];
+    renderSetup(null);
+    saveLocal();
+  }
+
+  async function kick(id) {
+    const p = players.find(x => x.id === id);
+    if (!p || !confirm(`Remove ${p.name} from the game?`)) return;
+    patch({ kicked: { ...G.kicked, [id]: true } });
+    players = players.filter(x => x.id !== id);
+    render();
+    try { await store.deletePlayer(code, id); } catch (e) { toast(friendlyError(e), 'bad'); }
+  }
+
+  // ---------- test bots (for rehearsing at scale) ----------
+  async function addBots(n) {
+    const start = players.filter(p => p.bot).length;
+    const now = Date.now();
+    const list = [];
+    for (let k = 0; k < n; k++) {
+      const j = start + k;
+      const name = '🤖 ' + BOT_NAMES[j % BOT_NAMES.length] + (j >= BOT_NAMES.length ? ' ' + (Math.floor(j / BOT_NAMES.length) + 1) : '');
+      list.push({ id: 'bot-' + rid(), data: { name, joinedAt: now + k, q: -1, answer: null, at: 0, bot: true } });
+    }
+    try { await store.setPlayers(code, list); } catch (e) { toast(friendlyError(e), 'bad'); }
+  }
+
+  function runBots(i) {
+    const q = gameQs[i];
+    const windowMs = G.duration * 1000 * 0.85;
+    alivePlayers().filter(p => p.bot).forEach(p => {
+      botTimers.push(setTimeout(() => {
+        if (!G || G.phase !== 'question' || G.qIndex !== i) return;
+        const ans = Math.random() < 0.8 ? q.ans : LETTERS.filter(l => l !== q.ans)[Math.floor(Math.random() * 3)];
+        store.updatePlayer(code, p.id, { q: i, answer: ans, at: Date.now() }).catch(() => {});
+      }, 600 + Math.random() * windowMs));
+    });
+  }
+
+  function clearBots() { botTimers.forEach(clearTimeout); botTimers = []; }
+
+  // ---------- input ----------
+  async function onClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (!b || busy) return;
+    busy = true;
+    try {
+      switch (b.dataset.act) {
+        case 'start': startGame(); break;
+        case 'bots': await addBots(+b.dataset.n || 25); break;
+        case 'kick': await kick(b.dataset.id); break;
+        case 'copy':
+          try { await navigator.clipboard.writeText(joinUrl()); toast('Join link copied'); }
+          catch (err) { prompt('Copy this link:', joinUrl()); }
+          break;
+        case 'lock': lock(); break;
+        case 'reveal': reveal(); break;
+        case 'next': next(); break;
+        case 'end': endGame(); break;
+        case 'new': newGame(); break;
+      }
+    } finally {
+      setTimeout(() => { busy = false; }, 250);
+    }
+  }
+
+  function onKey(e) {
+    if (e.target.closest('input, textarea, button, a')) return;
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+      const b = app.querySelector('[data-primary]');
+      if (b && !b.disabled) { e.preventDefault(); b.click(); }
+    }
+  }
+
+  // ---------- rendering ----------
+  function render() {
+    if (renderTimer) return;
+    renderTimer = setTimeout(() => { renderTimer = null; draw(); }, 16);
+  }
+
+  function draw() {
+    if (!G) return;
+    if (G.phase === 'lobby') drawLobby();
+    else if (G.phase === 'over') drawOver();
+    else drawGame();
+    tick();
+  }
+
+  function drawLobby() {
+    const url = joinUrl();
+    app.innerHTML = `
+      <div class="lobby wrap-wide">
+        <header class="brand">${logo()}<div class="topstats">${modeBadge()}</div></header>
+        <div class="lobby-grid">
+          <div class="card join-card">
+            <div class="upper muted">Scan to join</div>
+            <div class="qr" id="qr"></div>
+            <div class="join-url">${esc(url.replace(/^https?:\/\//, ''))}</div>
+            <button class="btn btn-ghost btn-sm" data-act="copy">Copy join link</button>
+            <div class="upper muted" style="margin-top:10px">Room code</div>
+            <div class="big-code">${esc(code)}</div>
+          </div>
+          <div class="card players-card">
+            <div class="players-head">
+              <div><span class="count">${players.length}</span> <span class="muted">player${players.length === 1 ? '' : 's'} in</span></div>
+              <button class="btn btn-ghost btn-sm" data-act="bots" data-n="25" title="Adds pretend players that answer by themselves, about 80% correctly">+ 25 test bots</button>
+            </div>
+            <div class="chips">${players.length
+              ? players.map(p => `<span class="chip">${esc(p.name)}<button data-act="kick" data-id="${esc(p.id)}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join('')
+              : '<p class="muted">Waiting for players to join<span class="dots"></span></p>'}</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn btn-primary btn-xl" data-act="start" data-primary ${players.length ? '' : 'disabled'}>Start game · ${gameQs.length} questions</button>
+        </div>
+      </div>`;
+    if (typeof qrcode === 'function') {
+      try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        $('#qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 1, scalable: true });
+      } catch (e) { $('#qr').remove(); }
+    } else { $('#qr').remove(); }
+  }
+
+  function drawGame() {
+    const i = G.qIndex, q = G.question, alive = alivePlayers();
+    const answered = alive.filter(p => p.q === i && p.answer).length;
+    const st = G.stats, rev = G.phase === 'reveal';
+    const opts = LETTERS.map((L, k) => {
+      let cls = 'opt opt-' + L, extra = '';
+      if (rev) {
+        cls += L === G.correct ? ' correct' : ' dim';
+        const n = st.counts[L] || 0;
+        extra = `<span class="fill" style="width:${st.answered ? (n / st.answered * 100).toFixed(1) : 0}%"></span>`;
+        return `<div class="${cls}">${extra}<span class="letter">${L}</span><span class="txt">${esc(q.options[k])}</span><span class="n">${n}</span></div>`;
+      }
+      return `<div class="${cls}"><span class="letter">${L}</span><span class="txt">${esc(q.options[k])}</span></div>`;
+    }).join('');
+
+    let status = '', btn = '';
+    if (G.phase === 'question') {
+      const pct = alive.length ? answered / alive.length * 100 : 0;
+      status = `<div class="timer" id="timer"><span>${G.duration}</span></div>
+        <div><div><b>${answered}</b> of ${alive.length} answered</div><div class="progress"><i style="width:${pct}%"></i></div></div>`;
+      btn = '<button class="btn btn-ghost btn-xl" data-act="lock" data-primary>Lock answers now</button>';
+    } else if (G.phase === 'locked') {
+      status = `<div>🔒 Answers locked · <b>${answered}</b> of ${alive.length} answered</div>`;
+      btn = '<button class="btn btn-primary btn-xl" data-act="reveal" data-primary>Reveal answer</button>';
+    } else {
+      const pct = st.before ? Math.round(st.right / st.before * 100) : 0;
+      const goneNow = players.filter(p => G.out[p.id] === i).map(p => p.name);
+      status = G.reprieve
+        ? '<div class="result">😅 Nobody got that one, so <b class="warn">everyone survives!</b></div>'
+        : `<div><div class="result"><b>${pct}%</b> got it right · <b class="bad">${st.wrong}</b> knocked out · <b class="good">${st.after}</b> still in</div>
+           ${goneNow.length ? `<div class="knocked">Out: ${goneNow.slice(0, 40).map(esc).join(', ')}${goneNow.length > 40 ? ` and ${goneNow.length - 40} more` : ''}</div>` : ''}</div>`;
+      const label = st.after <= 1 ? 'Crown the winner 👑' : (i >= gameQs.length - 1 ? 'See the winners 👑' : 'Next question →');
+      btn = `<button class="btn btn-primary btn-xl" data-act="next" data-primary>${label}</button>`;
+    }
+
+    app.innerHTML = `
+      <div class="game wrap-wide">
+        <header class="topbar">
+          ${logo('small')}
+          <div class="topstats">
+            <span class="pill">Room ${esc(code)}</span>
+            <span class="pill">Question ${i + 1} / ${G.total}</span>
+            <span class="pill strong">${rev ? st.after : alive.length} still in</span>
+            <button class="btn btn-ghost btn-sm" data-act="end">End game</button>
+          </div>
+        </header>
+        <main class="stage">
+          ${q.label ? `<div class="label-badge">${esc(q.label)}</div>` : ''}
+          <h1 class="question">${esc(q.text)}</h1>
+          <div class="opt-grid">${opts}</div>
+        </main>
+        <footer class="host-foot">
+          <div class="status">${status}</div>
+          <div>${btn}</div>
+        </footer>
+      </div>`;
+  }
+
+  function drawOver() {
+    const out = G.out || {};
+    const winIds = new Set(G.winnerIds || []);
+    const names = G.winners || [];
+    const sorted = players.slice().sort((a, b) => {
+      const wa = winIds.has(a.id), wb = winIds.has(b.id);
+      if (wa !== wb) return wa ? -1 : 1;
+      return (out[b.id] == null ? -1 : out[b.id]) - (out[a.id] == null ? -1 : out[a.id]);
+    });
+    let title;
+    if (!names.length) title = 'Nobody';
+    else if (names.length <= 6) title = names.map(esc).join(' &amp; ');
+    else title = `${names.length} joint winners`;
+    app.innerHTML = `
+      <div class="over wrap-wide">
+        <div class="crown">👑</div>
+        <div class="upper muted">${names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
+        <h1 class="winner-name">${title}</h1>
+        <div class="card standings">
+          <h3>How far everyone got</h3>
+          <ol>${sorted.map(p => `<li><span>${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${winIds.has(p.id) ? '🏆 Winner' : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) : '')}</span></li>`).join('')}</ol>
+        </div>
+        <div class="row" style="justify-content:center;margin-top:20px"><button class="btn btn-ghost" data-act="new">Set up a new game</button></div>
+      </div>`;
+  }
+
+  // timer + auto-lock
+  function tick() {
+    if (!G || G.phase !== 'question') return;
+    const ms = G.endsAt - Date.now();
+    const el = document.getElementById('timer');
+    if (el) {
+      const s = Math.max(0, Math.ceil(ms / 1000));
+      el.firstElementChild.textContent = s;
+      el.style.setProperty('--p', Math.max(0, Math.min(1, ms / (G.duration * 1000))));
+      el.classList.toggle('urgent', s <= 5);
+    }
+    // a second of grace for phones that saw the question a moment late
+    if (ms < -1000) lock();
+  }
+
+  boot();
+})();

@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Security rules for Last One Standing.
+// Paste this into Firebase console → Firestore Database → Rules, then Publish.
+//
+// - Only the host who created a game can change it (phase, question, who's out).
+// - Players can join only while the game is in the lobby.
+// - A player can only write their own answer, once per question,
+//   only while that question is open, and only if they're still in.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function game(code) { return get(/databases/$(database)/documents/games/$(code)).data; }
+    function isHost(code) { return signedIn() && game(code).hostUid == request.auth.uid; }
+
+    match /games/{code} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.hostUid == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostUid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.hostUid == request.auth.uid;
+
+      match /players/{pid} {
+        allow get: if signedIn() && (pid == request.auth.uid || isHost(code));
+        allow list: if isHost(code);
+
+        // the host can add test bots, remove players, etc.
+        allow write: if isHost(code);
+
+        // joining
+        allow create: if signedIn()
+          && pid == request.auth.uid
+          && game(code).phase == 'lobby'
+          && !(pid in game(code).kicked)
+          && request.resource.data.keys().hasOnly(['name', 'joinedAt', 'q', 'answer', 'at'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 20
+          && request.resource.data.q == -1;
+
+        // answering
+        allow update: if signedIn()
+          && pid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['q', 'answer', 'at'])
+          && game(code).phase == 'question'
+          && request.resource.data.q == game(code).qIndex
+          && resource.data.q != game(code).qIndex
+          && request.resource.data.answer in ['A', 'B', 'C', 'D']
+          && !(pid in game(code).out);
+      }
+    }
+  }
+}

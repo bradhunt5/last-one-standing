@@ -1,0 +1,255 @@
+// Player screen (phones): join with a name, answer A/B/C/D, find out if you're still in.
+(function () {
+  'use strict';
+  const app = document.getElementById('app');
+  let store, me, code = null, name = '', G = null, unsub = null;
+  let answers = {};   // qIndex -> letter this player chose
+  const seenAt = {};  // qIndex -> when this phone first saw the question (drives the countdown)
+  let timeUpShown = -1;
+
+  const sessKey = () => 'lots-player:' + me;
+  function save() { try { localStorage.setItem(sessKey(), JSON.stringify({ code, name, answers })); } catch (e) { /* ignore */ } }
+  function load() { try { return JSON.parse(localStorage.getItem(sessKey())); } catch (e) { return null; } }
+  const center = inner => `<div class="wrap"><div class="p-center">${inner}</div></div>`;
+  const logo = '<div class="logo">LAST<span>ONE</span>STANDING</div>';
+
+  async function boot() {
+    app.innerHTML = '<div class="center-screen"><div class="spinner"></div><p class="muted">Connecting…</p></div>';
+    try { store = await Store.init(); }
+    catch (e) { app.innerHTML = center(`<h2>Couldn't connect</h2><p class="muted">${esc(friendlyError(e))}</p>`); return; }
+    me = store.uid;
+    app.addEventListener('click', onClick);
+    app.addEventListener('submit', onSubmit);
+    setInterval(tick, 250);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && code) wakeLock(); });
+
+    const urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    const s = load();
+    if (s && s.code && (!urlRoom || urlRoom === s.code)) {
+      try {
+        const [p, g] = await Promise.all([store.getPlayer(s.code, me), store.getGame(s.code)]);
+        if (p && g) { code = s.code; name = p.name; answers = s.answers || {}; enter(); return; }
+      } catch (e) { /* fall through to join screen */ }
+    }
+    renderJoin(urlRoom);
+  }
+
+  // ---------- joining ----------
+  function renderJoin(room, err) {
+    document.body.dataset.mood = '';
+    let lastName = '';
+    try { lastName = localStorage.getItem('lots-lastname') || ''; } catch (e) { /* ignore */ }
+    app.innerHTML = center(`
+      ${logo}
+      <p class="muted">Get it right and you stay in. Get it wrong and you're out.</p>
+      <form id="join" class="card join-form" autocomplete="off">
+        <div class="field"><label for="code">Room code</label>
+          <input type="text" id="code" maxlength="4" autocapitalize="characters" inputmode="text" value="${esc(room || '')}" placeholder="ABCD" required></div>
+        <div class="field"><label for="name">Your name</label>
+          <input type="text" id="name" maxlength="20" autocapitalize="words" value="${esc(lastName)}" placeholder="Name on the big screen" required></div>
+        <p class="err" id="jerr">${err ? esc(err) : ''}</p>
+        <button class="btn btn-primary btn-xl btn-block" id="joinbtn">Join game</button>
+      </form>
+      ${store.mode === 'demo' ? '<p class="foot-note">Demo mode: this only connects to a host in this same browser.</p>' : ''}`);
+    const f = room ? $('#name') : $('#code');
+    if (f) f.focus();
+  }
+
+  async function onSubmit(e) {
+    if (e.target.id !== 'join') return;
+    e.preventDefault();
+    const c = $('#code').value.toUpperCase().replace(/[^A-Z]/g, '');
+    const n = $('#name').value.trim().replace(/\s+/g, ' ').slice(0, 20);
+    const errEl = $('#jerr'), btn = $('#joinbtn');
+    if (c.length !== 4) { errEl.textContent = 'The room code is 4 letters.'; return; }
+    if (!n) { errEl.textContent = 'Pop your name in.'; return; }
+    btn.disabled = true; btn.textContent = 'Joining…'; errEl.textContent = '';
+    try {
+      const g = await store.getGame(c);
+      if (!g) throw new Error(`There's no game with the code ${c}. Check the big screen.`);
+      if (g.kicked && g.kicked[me]) throw new Error('The host has removed you from this game.');
+      const existing = await store.getPlayer(c, me);
+      if (existing) { name = existing.name; }
+      else {
+        if (g.phase !== 'lobby') throw new Error('That game has already started. Catch the next one!');
+        await store.setPlayer(c, me, { name: n, joinedAt: Date.now(), q: -1, answer: null, at: 0 });
+        name = n;
+      }
+      try { localStorage.setItem('lots-lastname', n); } catch (err) { /* ignore */ }
+      code = c; answers = {};
+      enter();
+    } catch (err) {
+      errEl.textContent = friendlyError(err);
+      btn.disabled = false; btn.textContent = 'Join game';
+    }
+  }
+
+  function enter() {
+    save();
+    if (unsub) unsub();
+    app.innerHTML = '<div class="center-screen"><div class="spinner"></div></div>';
+    unsub = store.watchGame(code, g => {
+      G = g;
+      if (G && G.phase === 'question' && seenAt[G.qIndex] == null) seenAt[G.qIndex] = Date.now();
+      render();
+    }, e => toast(friendlyError(e), 'bad'));
+    wakeLock();
+  }
+
+  function leave() {
+    if (unsub) { unsub(); unsub = null; }
+    code = null; G = null; answers = {};
+    save();
+    history.replaceState(null, '', location.pathname);
+    renderJoin('');
+  }
+
+  async function wakeLock() {
+    try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) { /* not supported */ }
+  }
+
+  // ---------- answering ----------
+  function remaining() {
+    if (!G || G.phase !== 'question') return 0;
+    return G.duration * 1000 - (Date.now() - (seenAt[G.qIndex] || Date.now()));
+  }
+
+  async function answer(L) {
+    if (!G || G.phase !== 'question') return;
+    const i = G.qIndex;
+    if (answers[i] || ((G.out || {})[me] != null) || remaining() <= 0) return;
+    answers[i] = L;
+    save();
+    render();
+    try {
+      await store.updatePlayer(code, me, { q: i, answer: L, at: Date.now() });
+    } catch (e) {
+      delete answers[i];
+      save();
+      toast('Too late, answers were already locked.', 'bad');
+      render();
+    }
+  }
+
+  function onClick(e) {
+    const opt = e.target.closest('[data-a]');
+    if (opt && !opt.disabled) { answer(opt.dataset.a); return; }
+    const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'leave') leave();
+  }
+
+  function tick() {
+    if (!G || G.phase !== 'question') return;
+    const el = document.getElementById('ptimer');
+    const rem = remaining();
+    if (el) {
+      const s = Math.max(0, Math.ceil(rem / 1000));
+      el.textContent = s;
+      el.classList.toggle('urgent', s <= 5);
+    }
+    if (rem <= 0 && timeUpShown !== G.qIndex) { timeUpShown = G.qIndex; render(); }
+  }
+
+  // ---------- rendering ----------
+  function topBar() {
+    const out = G && G.out && G.out[me] != null;
+    let status = '';
+    if (G && G.phase !== 'lobby') status = out ? '<span class="pill out">Out</span>' : '<span class="pill live">Still in</span>';
+    return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<span class="pill">${esc(code)}</span></div></div>`;
+  }
+
+  function optionsHtml(cls, interactive, mine, correct) {
+    const q = G.question;
+    return `<div class="p-opts ${cls}">${LETTERS.map((L, k) => `
+      <button class="p-opt opt-${L}${mine === L ? ' chosen' : ''}${correct === L ? ' correct' : ''}" data-a="${L}" ${interactive ? '' : 'disabled'}>
+        <span class="letter">${L}</span><span>${esc(q.options[k])}</span></button>`).join('')}</div>`;
+  }
+
+  function render() {
+    document.body.dataset.mood = '';
+    if (!code) return;
+    if (!G) {
+      app.innerHTML = center(`${logo}<h2>That game has finished</h2><p class="muted">The room no longer exists.</p>
+        <button class="btn btn-primary" data-act="leave">Join another game</button>`);
+      return;
+    }
+    if (G.kicked && G.kicked[me]) {
+      app.innerHTML = center(`<h2>You've been removed from this game</h2><button class="btn btn-ghost" data-act="leave">OK</button>`);
+      return;
+    }
+    const out = G.out || {};
+    const isOut = out[me] != null;
+    const i = G.qIndex;
+    const mine = answers[i];
+    let body = '';
+
+    if (G.phase === 'lobby') {
+      body = `<div class="p-center">
+        <div class="big-emoji">🙌</div>
+        <div class="verdict">You're in!</div>
+        <p class="muted">Look for <b>${esc(name)}</b> on the big screen.</p>
+        <div class="banner" style="width:100%">Waiting for the host to start<span class="dots"></span>
+          ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
+      </div>`;
+    } else if (G.phase === 'question' || G.phase === 'locked') {
+      const rem = remaining();
+      const open = G.phase === 'question' && rem > 0;
+      const interactive = open && !isOut && !mine;
+      const cls = isOut ? 'spectate' : (interactive ? '' : 'locked');
+      let banner = '';
+      if (isOut) banner = '<div class="banner out">You\'re out. Play along for fun!</div>';
+      else if (mine && G.phase === 'question') banner = `<div class="banner">Locked in <b>${mine}</b>. Waiting for everyone else<span class="dots"></span></div>`;
+      else if (mine) banner = `<div class="banner">Answers locked. You said <b>${mine}</b>. Fingers crossed 🤞</div>`;
+      else if (!open) banner = '<div class="banner out">⏰ Time\'s up, no answer from you.</div>';
+      body = `
+        <div class="p-meta">
+          <span class="muted">Question ${i + 1} of ${G.total}</span>
+          ${G.question.label ? `<span class="pill sm">${esc(G.question.label)}</span>` : ''}
+          ${interactive ? `<span class="timer-sm" id="ptimer">${Math.max(0, Math.ceil(rem / 1000))}</span>` : '<span class="timer-sm">🔒</span>'}
+        </div>
+        <h2 class="p-question">${esc(G.question.text)}</h2>
+        ${optionsHtml(cls, interactive, mine, null)}
+        ${banner}`;
+    } else if (G.phase === 'reveal') {
+      const st = G.stats || {};
+      let head;
+      if (out[me] === i) {
+        document.body.dataset.mood = 'bad';
+        head = `<div class="big-emoji">💥</div><div class="verdict bad">You're out!</div>
+          <p>${mine ? `You said <b>${mine}</b>, the answer was <b>${G.correct}</b>.` : `You didn't answer in time.`}</p>`;
+      } else if (!isOut) {
+        if (G.reprieve) {
+          document.body.dataset.mood = 'warn';
+          head = '<div class="big-emoji">😅</div><div class="verdict warn">Phew!</div><p>Nobody got that one, so everyone survives.</p>';
+        } else {
+          document.body.dataset.mood = 'good';
+          head = '<div class="big-emoji">🎉</div><div class="verdict good">Correct!</div><p>You\'re through to the next question.</p>';
+        }
+      } else {
+        head = `<div class="verdict" style="font-size:30px">The answer was ${G.correct}</div><p class="muted">You're out, but keep playing along.</p>`;
+      }
+      const pct = st.before ? Math.round(st.right / st.before * 100) : 0;
+      body = `<div style="text-align:center;margin-bottom:16px">${head}</div>
+        ${optionsHtml('reveal', false, mine, G.correct)}
+        <div class="banner">${pct}% got it right · ${st.after} still in</div>`;
+    } else if (G.phase === 'over') {
+      const won = (G.winnerIds || []).includes(me);
+      const names = G.winners || [];
+      if (won) {
+        document.body.dataset.mood = 'good';
+        body = `<div class="p-center"><div class="big-emoji">👑</div>
+          <div class="verdict good">${names.length > 1 ? 'Joint winner!' : 'You win!'}</div>
+          <p>${names.length > 1 ? `You share the crown with ${names.length - 1} other${names.length > 2 ? 's' : ''}.` : 'The last one standing. Take a bow.'}</p></div>`;
+      } else {
+        const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
+        body = `<div class="p-center"><div class="big-emoji">🏁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
+          <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown || 'Nobody'}</div>
+          ${isOut ? `<p class="muted">You made it to question ${out[me] + 1}. Thanks for playing!</p>` : ''}
+          <button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
+      }
+    }
+    app.innerHTML = `<div class="wrap">${topBar()}${body}</div>`;
+  }
+
+  boot();
+})();
