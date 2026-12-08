@@ -17,4 +17,11 @@
 // These values are safe to publish on GitHub: Firebase web keys are public by
 // design, and firestore.rules is what stops people tampering with the game.
 // ---------------------------------------------------------------------------
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD39uVKPw8bl0fSzZrxaIGCUGT5_X_13uE",
+  authDomain: "last-one-standing-87801.firebaseapp.com",
+  projectId: "last-one-standing-87801",
+  storageBucket: "last-one-standing-87801.firebasestorage.app",
+  messagingSenderId: "40011868813",
+  appId: "1:40011868813:web:31c7da491d45beca2f50c4"
+};
