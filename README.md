@@ -1,6 +1,6 @@
-# Last One Standing
+# Last Elf Standing 🎄
 
-A live elimination quiz for big groups (built for about 100 players). Everyone answers
+A Christmas elimination quiz for big groups (built for about 100 players). Everyone answers
 A, B, C or D on their phone. Right answers go through, wrong answers (or no answer) are out.
 The last one standing wins.
 
@@ -52,7 +52,7 @@ Demo mode works between tabs of one browser on one computer, and the join link i
 `&demo` on the end. (It is also what you get if `config.js` has no Firebase settings.)
 
 1. Open `host.html?demo`, click **Use sample questions**, then **Create game room**.
-2. Click **+ 25 test bots** a few times to get to 100 players (bots answer by themselves, right about 80% of the time).
+2. Click **+ 25 test reindeer** a few times to get to 100 players (they answer by themselves, right about 80% of the time).
 3. Optionally open the join link in another tab to play along as a person.
 4. Press **Start game** and step through it.
 
@@ -110,6 +110,6 @@ pay-as-you-go plan costs pennies per game.
 | `index.html` | Player page (phones) |
 | `host.html` | Host page (big screen) |
 | `config.js` | Your Firebase settings |
-| `questions.csv` | Question template with 11 sample questions |
+| `questions.csv` | Question template with 11 Christmas sample questions |
 | `firestore.rules` | Security rules to paste into Firebase |
 | `assets/` | Styles and code |

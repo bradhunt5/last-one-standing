@@ -1,12 +1,12 @@
 question,A,B,C,D,answer,label
-Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%
-Which word can be made using all the letters of HEART?,EARTH,HEATER,THEIR,TREAT,A,80%
-"What comes next: 2, 4, 8, 16, ...?",20,24,32,30,C,70%
-How many months of the year have 28 days?,1,2,6,12,D,60%
-"In a race, you overtake the person in second place. What position are you in now?",First,Second,Third,Last,B,50%
-"A bat and a ball cost £1.10 in total. The bat costs £1 more than the ball. How much is the ball?",10p,5p,1p,15p,B,40%
-"If 5 machines take 5 minutes to make 5 widgets, how long would 100 machines take to make 100 widgets?",5 minutes,100 minutes,20 minutes,1 minute,A,30%
-"What letter comes next: O, T, T, F, F, S, S, ...?",E,N,T,S,A,20%
-"Mary's father has five daughters: Nana, Nene, Nini and Nono. What is the fifth daughter called?",Nunu,Mary,Nina,Nanu,B,10%
-"A patch of lily pads doubles in size every day. It covers the whole lake on day 48. On which day did it cover half the lake?",Day 24,Day 47,Day 46,Day 12,B,5%
-"If you write out every whole number from 1 to 100, how many times do you write the digit 9?",10,11,19,20,D,1%
+"What comes next: 🎄 🎅 🎄 🎅 🎄 ...?",🎄,🎅,⛄,🎁,B,90%
+Which of these is an anagram of CAROL?,CORAL,CLEAR,ORACLE,COLLAR,A,80%
+"If Christmas Day falls on a Wednesday, what day is New Year's Day?",Tuesday,Wednesday,Thursday,Friday,B,70%
+"On the third day of Christmas: three French hens, two turtle doves and a partridge in a pear tree. How many birds is that?",3,6,9,12,B,60%
+"A snowman is made of 3 snowballs. Each is half the height of the one below, and the bottom one is 80cm. How tall is the snowman?",160cm,120cm,140cm,240cm,C,50%
+"One elf wraps 6 presents in 3 minutes. How long would 3 elves take to wrap 6 presents?",1 minute,3 minutes,6 minutes,9 minutes,A,40%
+"How many days are there after Christmas Day up to and including New Year's Eve?",5,6,7,8,B,30%
+"Santa visits houses numbered 1 to 50. How many of the house numbers contain the digit 4?",5,10,14,15,C,20%
+"A mince pie and a cracker cost £1.20 together. The mince pie costs £1 more than the cracker. How much is the cracker?",20p,10p,5p,2p,B,10%
+"Writing the dates 1 to 25 December as numbers, how many times do you write the digit 2?",7,8,9,10,C,5%
+"In The Twelve Days of Christmas, how many gifts are given in total across all twelve days?",78,144,364,365,C,1%

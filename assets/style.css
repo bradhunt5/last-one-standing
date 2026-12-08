@@ -1,20 +1,21 @@
 :root {
-  --bg: #0a0f24;
-  --bg-2: #111838;
-  --panel: #151d42;
-  --panel-2: #1c2654;
-  --line: #2b3772;
-  --text: #f5f7ff;
-  --muted: #9ba6d6;
-  --accent: #ffcf33;
-  --accent-ink: #1a1400;
-  --good: #2fd47a;
-  --bad: #ff4d5e;
+  --bg: #0b2016;
+  --bg-2: #0f2a1d;
+  --panel: #123222;
+  --panel-2: #183f2b;
+  --line: #2b5c40;
+  --text: #fbf8f1;
+  --muted: #a9c9b5;
+  --accent: #ffd34d;
+  --accent-ink: #2a1a00;
+  --good: #4ade80;
+  --bad: #ff5468;
   --warn: #ffb020;
-  --a: #3d7dff;
-  --b: #f2722c;
-  --c: #9b5cf6;
-  --d: #10a892;
+  --red: #c8102e;
+  --a: #d42a3c;
+  --b: #1f9254;
+  --c: #2f6fd6;
+  --d: #d98a17;
   --r: 18px;
   --shadow: 0 10px 30px rgba(0, 0, 0, .35);
 }
@@ -23,7 +24,9 @@
 html, body { margin: 0; min-height: 100%; }
 body {
   background-color: var(--bg);
-  background-image: radial-gradient(1100px 600px at 50% -15%, #22307a 0%, rgba(10, 15, 36, 0) 65%);
+  background-image:
+    radial-gradient(1100px 520px at 50% -18%, rgba(200, 16, 46, .55) 0%, rgba(200, 16, 46, 0) 70%),
+    radial-gradient(900px 500px at 50% 120%, rgba(31, 146, 84, .35) 0%, rgba(31, 146, 84, 0) 70%);
   background-attachment: fixed;
   color: var(--text);
   font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -32,9 +35,11 @@ body {
   -webkit-font-smoothing: antialiased;
   transition: background-color .4s;
 }
-body[data-mood="good"] { background-color: #08311f; }
-body[data-mood="bad"] { background-color: #3a0c14; }
-body[data-mood="warn"] { background-color: #3a2a06; }
+body[data-mood="good"] { background-color: #0e4a2b; }
+body[data-mood="bad"] { background-color: #4a0b16; }
+body[data-mood="warn"] { background-color: #4a3506; }
+#app { position: relative; z-index: 1; }
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 
 button, input, textarea { font: inherit; color: inherit; }
 .hidden { display: none !important; }
@@ -48,9 +53,10 @@ button, input, textarea { font: inherit; color: inherit; }
 .wrap { max-width: 860px; margin: 0 auto; padding: 28px 16px 60px; }
 .wrap-wide { max-width: 1440px; margin: 0 auto; padding: 20px 24px 28px; min-height: 100vh; display: flex; flex-direction: column; }
 
-.logo { font-weight: 900; letter-spacing: .06em; font-size: 26px; line-height: 1; }
-.logo span { color: var(--accent); margin: 0 .22em; }
-.logo.small { font-size: 18px; }
+.logo { font-family: 'Mountains of Christmas', 'Outfit', serif; font-weight: 700; letter-spacing: .04em; font-size: 34px; line-height: 1; display: inline-flex; align-items: center; gap: .3em; }
+.logo i { font-style: normal; font-size: .85em; }
+.logo span { color: var(--accent); }
+.logo.small { font-size: 24px; }
 .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; flex-wrap: wrap; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 22px; box-shadow: var(--shadow); }

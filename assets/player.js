@@ -11,7 +11,7 @@
   function save() { try { localStorage.setItem(sessKey(), JSON.stringify({ code, name, answers })); } catch (e) { /* ignore */ } }
   function load() { try { return JSON.parse(localStorage.getItem(sessKey())); } catch (e) { return null; } }
   const center = inner => `<div class="wrap"><div class="p-center">${inner}</div></div>`;
-  const logo = '<div class="logo">LAST<span>ONE</span>STANDING</div>';
+  const logo = '<div class="logo"><i aria-hidden="true">🎄</i>LAST <span>ELF</span> STANDING</div>';
 
   async function boot() {
     app.innerHTML = '<div class="center-screen"><div class="spinner"></div><p class="muted">Connecting…</p></div>';
@@ -186,7 +186,7 @@
 
     if (G.phase === 'lobby') {
       body = `<div class="p-center">
-        <div class="big-emoji">🙌</div>
+        <div class="big-emoji">🎅</div>
         <div class="verdict">You're in!</div>
         <p class="muted">Look for <b>${esc(name)}</b> on the big screen.</p>
         <div class="banner" style="width:100%">Waiting for the host to start<span class="dots"></span>
@@ -235,7 +235,7 @@
           head = '<div class="big-emoji">😅</div><div class="verdict warn">Phew!</div><p>Nobody got that one, so everyone survives.</p>';
         } else {
           document.body.dataset.mood = 'good';
-          head = `<div class="big-emoji">🎉</div><div class="verdict good">Correct!</div><p>${
+          head = `<div class="big-emoji">🎄</div><div class="verdict good">Correct!</div><p>${
             st.after === 1 ? (toGo ? `You're the last one standing! Keep going: ${toGo} question${toGo === 1 ? '' : 's'} left.` : 'You\'re the last one standing!')
               : 'You\'re through to the next question.'}</p>`;
         }
@@ -257,7 +257,7 @@
           <p class="muted">${runText(G, out)}</p></div>`;
       } else {
         const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
-        body = `<div class="p-center"><div class="big-emoji">🏁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
+        body = `<div class="p-center"><div class="big-emoji">🎁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
           <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown || 'Nobody'}</div>
           <p class="muted">${runText(G, out)}</p>
           ${isOut ? `<p class="muted">You made it to question ${out[me] + 1}. Thanks for playing!</p>` : ''}

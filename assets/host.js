@@ -4,8 +4,8 @@
   'use strict';
   const LS_KEY = 'lots-host-v1';
   const app = document.getElementById('app');
-  const BOT_NAMES = ['Ada', 'Brunel', 'Curie', 'Darwin', 'Euler', 'Faraday', 'Gauss', 'Hopper', 'Ibn Sina', 'Joule', 'Kepler',
-    'Lovelace', 'Maxwell', 'Newton', 'Ohm', 'Pascal', 'Quant', 'Rosalind', 'Sagan', 'Turing', 'Uhura', 'Volta', 'Watt', 'Xena', 'Yuri', 'Zuse'];
+  const BOT_NAMES = ['Dasher', 'Dancer', 'Prancer', 'Vixen', 'Comet', 'Cupid', 'Donner', 'Blitzen', 'Rudolph', 'Jingle', 'Tinsel', 'Sprout',
+    'Holly', 'Ivy', 'Noel', 'Carol', 'Frosty', 'Pudding', 'Cracker', 'Bauble', 'Mistletoe', 'Snowy', 'Sleigh', 'Twinkle', 'Gingerbread', 'Nutmeg'];
 
   let store = null;
   let draftQs = [];   // questions on the setup screen
@@ -27,7 +27,7 @@
   const modeBadge = () => store.mode === 'demo'
     ? '<span class="pill demo" title="No Firebase config yet, so players must be other tabs in this browser">Demo mode · this browser only</span>'
     : '<span class="pill live">● Online</span>';
-  const logo = (cls = '') => `<div class="logo ${cls}">LAST<span>ONE</span>STANDING</div>`;
+  const logo = (cls = '') => `<div class="logo ${cls}"><i aria-hidden="true">🎄</i>LAST <span>ELF</span> STANDING</div>`;
 
   // ---------- boot ----------
   async function boot() {
@@ -282,7 +282,7 @@
     const list = [];
     for (let k = 0; k < n; k++) {
       const j = start + k;
-      const name = '🤖 ' + BOT_NAMES[j % BOT_NAMES.length] + (j >= BOT_NAMES.length ? ' ' + (Math.floor(j / BOT_NAMES.length) + 1) : '');
+      const name = '🦌 ' + BOT_NAMES[j % BOT_NAMES.length] + (j >= BOT_NAMES.length ? ' ' + (Math.floor(j / BOT_NAMES.length) + 1) : '');
       list.push({ id: 'bot-' + rid(), data: { name, joinedAt: now + k, q: -1, answer: null, at: 0, bot: true } });
     }
     try { await store.setPlayers(code, list); } catch (e) { toast(friendlyError(e), 'bad'); }
@@ -366,7 +366,7 @@
           <div class="card players-card">
             <div class="players-head">
               <div><span class="count">${players.length}</span> <span class="muted">player${players.length === 1 ? '' : 's'} in</span></div>
-              <button class="btn btn-ghost btn-sm" data-act="bots" data-n="25" title="Adds pretend players that answer by themselves, about 80% correctly">+ 25 test bots</button>
+              <button class="btn btn-ghost btn-sm" data-act="bots" data-n="25" title="Adds pretend players that answer by themselves, about 80% correctly">+ 25 test reindeer</button>
             </div>
             <div class="chips">${players.length
               ? players.map(p => `<span class="chip">${esc(p.name)}<button data-act="kick" data-id="${esc(p.id)}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join('')
@@ -470,7 +470,7 @@
     else title = `${names.length} joint winners`;
     app.innerHTML = `
       <div class="over wrap-wide">
-        <div class="crown">👑</div>
+        <div class="crown">🎁👑🎁</div>
         <div class="upper muted">${names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
         <h1 class="winner-name" style="margin-bottom:8px">${title}</h1>
         <p class="result" style="margin:0 0 26px">${runText(G, out)}</p>
