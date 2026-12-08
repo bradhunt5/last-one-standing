@@ -20,7 +20,7 @@
     me = store.uid;
     app.addEventListener('click', onClick);
     app.addEventListener('submit', onSubmit);
-    setInterval(tick, 250);
+    setInterval(tick, 100);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && code) wakeLock(); });
 
     const urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -138,14 +138,38 @@
     if (act && act.dataset.act === 'leave') leave();
   }
 
+  // Countdown urgency: calm → gentle pulse → red flashing → frantic.
+  function timerLevel(s) {
+    if (s <= 0) return 'done';
+    if (s <= 3) return 'crit';
+    if (s <= 5) return 'danger';
+    if (s <= Math.min(10, Math.ceil(G.duration / 2))) return 'warn';
+    return '';
+  }
+
+  function timerHtml(rem) {
+    const s = Math.max(0, Math.ceil(rem / 1000));
+    const p = Math.max(0, Math.min(1, rem / (G.duration * 1000)));
+    const lvl = timerLevel(s);
+    return `<div class="p-timer ${lvl}" id="ptimer" data-lvl="${lvl}" style="--p:${p.toFixed(3)}" role="timer" aria-label="${s} seconds left"><span>${s}</span></div>`;
+  }
+
   function tick() {
-    if (!G || G.phase !== 'question') return;
+    if (!G || G.phase !== 'question') { document.body.classList.remove('hurry'); return; }
     const el = document.getElementById('ptimer');
     const rem = remaining();
     if (el) {
       const s = Math.max(0, Math.ceil(rem / 1000));
-      el.textContent = s;
-      el.classList.toggle('urgent', s <= 5);
+      const lvl = timerLevel(s);
+      el.firstElementChild.textContent = s;
+      el.style.setProperty('--p', Math.max(0, Math.min(1, rem / (G.duration * 1000))).toFixed(3));
+      if (el.dataset.lvl !== lvl) {
+        // only touch the class when the level changes, so the pulse animation doesn't restart every tick
+        el.className = 'p-timer ' + lvl;
+        el.dataset.lvl = lvl;
+        el.setAttribute('aria-label', s + ' seconds left');
+      }
+      document.body.classList.toggle('hurry', lvl === 'crit');
     }
     if (rem <= 0 && timeUpShown !== G.qIndex) { timeUpShown = G.qIndex; render(); }
   }
@@ -168,6 +192,7 @@
 
   function render() {
     document.body.dataset.mood = '';
+    document.body.classList.remove('hurry');
     if (!code) return;
     if (!G) {
       app.innerHTML = center(`${logo}<h2>That game has finished</h2><p class="muted">The room no longer exists.</p>
@@ -206,8 +231,9 @@
         <div class="p-meta">
           <span class="muted">Question ${i + 1} of ${G.total}</span>
           ${G.question.label ? `<span class="pill sm">${esc(G.question.label)}</span>` : ''}
-          ${interactive ? `<span class="timer-sm" id="ptimer">${Math.max(0, Math.ceil(rem / 1000))}</span>` : '<span class="timer-sm">🔒</span>'}
+          ${G.phase === 'locked' ? '<span class="timer-sm">🔒</span>' : ''}
         </div>
+        ${G.phase === 'question' ? timerHtml(rem) : ''}
         <h2 class="p-question">${esc(G.question.text)}</h2>
         ${optionsHtml(cls, interactive, mine, null)}
         ${banner}`;
