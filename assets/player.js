@@ -104,10 +104,25 @@
     app.innerHTML = '<div class="center-screen"><div class="spinner"></div></div>';
     unsub = store.watchGame(code, g => {
       G = g;
+      if (G && G.appVersion && APP_VERSION && G.appVersion !== APP_VERSION && refreshToLatest(G.appVersion)) return;
       if (G && G.phase === 'question' && seenAt[G.qIndex] == null) seenAt[G.qIndex] = Date.now();
       render();
     }, e => toast(friendlyError(e), 'bad'));
     wakeLock();
+  }
+
+  function refreshToLatest(version) {
+    const key = 'lots-refreshed:' + version;
+    try {
+      if (sessionStorage.getItem(key)) return false; // already tried once; carry on as we are
+      sessionStorage.setItem(key, '1');
+    } catch (e) { return false; }
+    app.innerHTML = '<div class="center-screen"><div class="spinner"></div><p class="muted">Getting the latest version…</p></div>';
+    const u = new URL(location.href);
+    u.searchParams.set('room', code);
+    u.searchParams.set('r', Date.now());
+    location.replace(u.href);
+    return true;
   }
 
   function leave() {
@@ -262,7 +277,7 @@
         </div>
         ${G.phase === 'question' ? timerHtml(rem) : G.phase === 'reading' ? `<div class="p-timer ready" aria-label="${G.duration} seconds once the clock starts"><span>${G.duration}</span></div>` : ''}
         <h2 class="p-question">${esc(G.question.text)}</h2>
-        ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question">` : ''}
+        ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question" onerror="this.outerHTML='<div class=&quot;banner&quot;>🖼 The picture did not load. Look at the big screen.</div>'">` : ''}
         ${optionsHtml(cls, interactive, mine, null)}
         ${banner}`;
     } else if (G.phase === 'reveal') {
@@ -298,6 +313,7 @@
       }
       const pct = st.before ? Math.round(st.right / st.before * 100) : 0;
       body = `<div style="text-align:center;margin-bottom:16px">${head}</div>
+        ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question" onerror="this.outerHTML='<div class=&quot;banner&quot;>🖼 The picture did not load. Look at the big screen.</div>'">` : ''}
         ${optionsHtml('reveal', false, mine, G.correct)}
         <div class="banner">${pct}% got it right · ${st.after} still in</div>`;
     } else if (G.phase === 'over') {

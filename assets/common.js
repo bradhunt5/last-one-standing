@@ -1,4 +1,9 @@
 // Shared helpers for the host and player pages.
+
+// Which release of the game this page is running (the ?v= on the script tag).
+const APP_VERSION = (function () {
+  try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; }
+})();
 const LETTERS = ['A', 'B', 'C', 'D'];
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));

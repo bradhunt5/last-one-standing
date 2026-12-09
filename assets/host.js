@@ -143,7 +143,7 @@
       for (let i = 0; i < 8 && !c; i++) { const t = makeCode(); if (!(await store.getGame(t))) c = t; }
       if (!c) throw new Error('Could not find a free room code. Try again.');
       const g = {
-        hostUid: store.uid, phase: 'lobby', createdAt: Date.now(),
+        hostUid: store.uid, phase: 'lobby', createdAt: Date.now(), appVersion: APP_VERSION,
         qIndex: -1, total: draftQs.length, duration, baseDuration: duration, question: null, correct: null, endsAt: 0,
         out: {}, kicked: {}, reprieve: false, stats: null,
         playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
@@ -216,6 +216,18 @@
     askQuestion(0);
   }
 
+  // Pictures are sent to phones as full web addresses (images/x.png on its own would be
+  // looked up relative to each phone's page, which can differ from the host's).
+  function imageUrl(src) {
+    if (!src) return '';
+    try {
+      const u = new URL(src, location.href);
+      // a picture on this computer can't be reached by phones; fall back to the published site
+      if (/^(localhost|127\.0\.0\.1)$/.test(u.hostname) || u.protocol === 'file:') return src;
+      return u.href;
+    } catch (e) { return src; }
+  }
+
   // Show the question so the host can read it out. Nobody can answer until startClock().
   function askQuestion(i) {
     clearBots();
@@ -223,9 +235,9 @@
     const alive = alivePlayers();
     patch({
       phase: 'reading', qIndex: i,
-      question: { text: q.q, options: q.opts, label: q.label || '', image: q.image || '' },
+      question: { text: q.q, options: q.opts, label: q.label || '', image: imageUrl(q.image) },
       duration: q.secs || G.baseDuration || G.duration,
-      correct: null, reprieve: false, stats: null, endsAt: 0,
+      correct: null, reprieve: false, stats: null, endsAt: 0, appVersion: APP_VERSION,
       aliveCount: alive.length, playerCount: players.length,
     });
   }
