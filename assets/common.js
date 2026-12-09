@@ -50,6 +50,26 @@ function countdownLevel(s, duration) {
   return '';
 }
 
+// Finishing places: winners first, then whoever lasted longest. Players who went out on the
+// same question share a place. Returns { place, tied } for one player id, or null.
+function finishingPlace(G, id) {
+  const out = G.out || {}, win = new Set(G.winnerIds || []);
+  if (win.has(id)) return { place: 1, tied: win.size > 1 };
+  if (out[id] == null) return null;
+  let better = win.size, tied = 0;
+  for (const [pid, q] of Object.entries(out)) {
+    if (win.has(pid)) continue;
+    if (q > out[id]) better++;
+    else if (q === out[id]) tied++;
+  }
+  return { place: better + 1, tied: tied > 1 };
+}
+
+function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
 // How far the winner(s) got, for the game-over screens.
 function runText(G, out) {
   const ids = G.winnerIds || [];

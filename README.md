@@ -19,7 +19,7 @@ for the live part. Setup takes about 10 minutes, no card needed.
 - Each question has a countdown (10 to 60 seconds, you choose, or set per question). Players get one tap, no changing their mind.
 - The host presses **Reveal**: the right answer lights up, with how many people picked each option.
 - Everyone still in who got it wrong or didn't answer is out. Players who are out can still watch along on their phone.
-- If two or more are still in and *none* of them get a question right, they all survive that round.
+- Wrong (or no answer) means out, even if that is everyone left. If nobody still in gets a question right, they all go out and the game ends with no winner.
 - When only one player is left, they're the winner, but they keep playing to see how far they can go.
   Their run ends at their first wrong answer or after the last question. Either way they're the winner,
   and the final screen shows how far they got ("Made it to question 8 of 11", or a perfect run).

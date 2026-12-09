@@ -268,11 +268,10 @@
       (a === correct ? right : wrong).push(p);
     });
     const out = { ...G.out };
-    // If several are left and none of them get it right, they all survive.
-    // A lone survivor gets no safety net: a wrong answer ends their run.
-    const reprieve = right.length === 0 && alive.length > 1;
-    if (!reprieve) wrong.forEach(p => { out[p.id] = i; });
-    const stats = { counts, answered, right: right.length, wrong: reprieve ? 0 : wrong.length, before: alive.length, after: reprieve ? alive.length : right.length };
+    // Wrong (or no answer) means out, even if that's everyone left.
+    const reprieve = false;
+    wrong.forEach(p => { out[p.id] = i; });
+    const stats = { counts, answered, right: right.length, wrong: wrong.length, before: alive.length, after: right.length };
     patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after });
   }
 
@@ -285,8 +284,9 @@
   function finish() {
     clearBots();
     let winners = alivePlayers();
-    // a lone survivor who has just been knocked out is still the last one standing
-    if (!winners.length) winners = players.filter(p => G.out[p.id] === G.qIndex);
+    // A lone survivor who has just been knocked out on their solo run is still the last one standing.
+    // If several went out together (nobody got it right), there's no winner.
+    if (!winners.length && G.stats && G.stats.before === 1) winners = players.filter(p => G.out[p.id] === G.qIndex);
     patch({ phase: 'over', winners: winners.map(p => p.name), winnerIds: winners.map(p => p.id), aliveCount: alivePlayers().length });
   }
 
@@ -355,7 +355,12 @@
           catch (err) { prompt('Copy this link:', joinUrl()); }
           break;
         case 'go': startClock(); break;
-        case 'lock': lock(); break;
+        case 'lock': {
+          const n = alivePlayers().filter(p => p.q === G.qIndex && p.answer).length;
+          if (n === 0 && !confirm('Nobody has answered yet. Lock answers anyway?\n\nAnyone who has not answered will be out.')) break;
+          lock();
+          break;
+        }
         case 'reveal': reveal(); break;
         case 'next': next(); break;
         case 'end': endGame(); break;
@@ -474,6 +479,8 @@
       const survivor = st.after === 1 ? alivePlayers()[0] : null;
       if (G.reprieve) {
         status = '<div class="result">😅 Nobody got that one, so <b class="warn">everyone survives!</b></div>';
+      } else if (st.after === 0 && st.before > 1) {
+        status = `<div class="result">💥 Nobody got that one right, so <b class="bad">all ${st.before} are out!</b></div>`;
       } else if (st.before === 1) {
         // a lone survivor's solo run
         status = st.after
@@ -484,7 +491,8 @@
            ${survivor && !lastQ ? `<div class="knocked">🔥 <b>${esc(survivor.name)}</b> is the last one standing, and plays on to the final question</div>` : ''}
            ${goneNow.length ? `<div class="knocked">Out: ${goneNow.slice(0, 40).map(esc).join(', ')}${goneNow.length > 40 ? ` and ${goneNow.length - 40} more` : ''}</div>` : ''}</div>`;
       }
-      const label = (st.after === 0 || lastQ) ? (st.after > 1 ? 'See the winners 👑' : 'Crown the winner 👑') : 'Next question →';
+      const label = (st.after === 0 && st.before > 1) ? 'See the result'
+        : (st.after === 0 || lastQ) ? (st.after > 1 ? 'See the winners 👑' : 'Crown the winner 👑') : 'Next question →';
       btn = `<button class="btn btn-primary btn-xl" data-act="next" data-primary>${label}</button>`;
     }
 
@@ -523,21 +531,56 @@
       return (out[b.id] == null ? -1 : out[b.id]) - (out[a.id] == null ? -1 : out[a.id]);
     });
     let title;
-    if (!names.length) title = 'Nobody';
+    if (!names.length) title = 'No winner this time!';
     else if (names.length <= 6) title = names.map(esc).join(' &amp; ');
     else title = `${names.length} joint winners`;
     app.innerHTML = `
       <div class="over wrap-wide">
-        <div class="crown">🎁👑🎁</div>
-        <div class="upper muted">${names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
+        <div class="crown">${names.length ? '🎁👑🎁' : '🎄'}</div>
+        <div class="upper muted">${!names.length ? 'Nobody made it to the end' : names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
         <h1 class="winner-name" style="margin-bottom:8px">${title}</h1>
-        <p class="result" style="margin:0 0 26px">${runText(G, out)}</p>
-        <div class="card standings">
-          <h3>How far everyone got</h3>
-          <ol>${sorted.map(p => `<li><span>${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${winIds.has(p.id) ? '🏆 Winner' + (out[p.id] != null ? ' · out on Q' + (out[p.id] + 1) : '') : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) : '')}</span></li>`).join('')}</ol>
+        <p class="result" style="margin:0 0 26px">${names.length ? runText(G, out) : `Everyone left went out on question ${G.qIndex + 1} of ${G.total}`}</p>
+        <div class="over-grid">
+          <div class="card standings">
+            <h3>Leaderboard</h3>
+            <ol>${sorted.map(p => {
+              const fp = finishingPlace(G, p.id);
+              const place = fp ? (fp.tied ? '=' : '') + fp.place : '';
+              const how = winIds.has(p.id) ? '🏆 Winner' + (out[p.id] != null ? ' · out on Q' + (out[p.id] + 1) : '')
+                : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) + (qLabel(out[p.id]) ? ' (' + esc(qLabel(out[p.id])) + ')' : '') : '');
+              return `<li><span class="pl">${place}</span><span class="nm">${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${how}</span></li>`;
+            }).join('')}</ol>
+          </div>
+          ${dropOffHtml(out)}
         </div>
         <div class="row" style="justify-content:center;margin-top:20px"><button class="btn btn-ghost" data-act="new">Set up a new game</button></div>
       </div>`;
+  }
+
+  const qLabel = i => (gameQs[i] && gameQs[i].label) || '';
+
+  // How many went out at each question, and how many were left after it.
+  function dropOffHtml(out) {
+    const reached = Math.max(0, G.qIndex + 1);
+    if (!reached || !players.length) return '';
+    const perQ = Array.from({ length: reached }, (_, i) => Object.values(out).filter(v => v === i).length);
+    const max = Math.max(1, ...perQ);
+    let left = players.length;
+    const rows = perQ.map((n, i) => {
+      left -= n;
+      const lab = qLabel(i);
+      const tip = `Question ${i + 1}${lab ? ' (' + lab + ')' : ''}: ${n} went out, ${left} left`;
+      return `<div class="drop-row" title="${esc(tip)}">
+        <span class="dq">Q${i + 1}${lab ? ` <span class="muted">${esc(lab)}</span>` : ''}</span>
+        <span class="dbar"><i style="width:${(n / max * 100).toFixed(1)}%"></i></span>
+        <span class="dn">${n ? n + ' out' : '–'}</span>
+        <span class="dl muted">${left} left</span>
+      </div>`;
+    }).join('');
+    const worst = perQ.indexOf(Math.max(...perQ));
+    const headline = perQ[worst]
+      ? `<p class="muted" style="margin:0 0 10px">Toughest: question ${worst + 1}${qLabel(worst) ? ' (' + esc(qLabel(worst)) + ')' : ''}, which knocked out ${perQ[worst]} of ${players.length - perQ.slice(0, worst).reduce((a, b) => a + b, 0)}</p>` : '';
+    return `<div class="card dropoff"><h3>Drop-off by question</h3>${headline}<div class="drop-list">${rows}</div></div>`;
   }
 
   // timer + auto-lock

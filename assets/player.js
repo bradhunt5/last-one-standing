@@ -297,7 +297,8 @@
       } else if (out[me] === i) {
         document.body.dataset.mood = 'bad';
         head = `<div class="big-emoji">💥</div><div class="verdict bad">You're out!</div>
-          <p>${mine ? `You said <b>${mine}</b>, the answer was <b>${G.correct}</b>.` : `You didn't answer in time.`}</p>`;
+          <p>${mine ? `You said <b>${mine}</b>, the answer was <b>${G.correct}</b>.` : `You didn't answer in time.`}</p>
+          ${st.after === 0 ? '<p>Nobody got that one right, so everyone still in is out.</p>' : ''}`;
       } else if (!isOut) {
         if (G.reprieve) {
           document.body.dataset.mood = 'warn';
@@ -327,10 +328,16 @@
           <p class="muted">${runText(G, out)}</p></div>`;
       } else {
         const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
-        body = `<div class="p-center"><div class="big-emoji">🎁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
-          <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown || 'Nobody'}</div>
-          <p class="muted">${runText(G, out)}</p>
-          ${isOut ? `<p class="muted">You made it to question ${out[me] + 1}. Thanks for playing!</p>` : ''}
+        body = names.length ? `<div class="p-center"><div class="big-emoji">🎁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
+          <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown}</div>
+          <p class="muted">${runText(G, out)}</p>` : `<div class="p-center"><div class="big-emoji">🎄</div><div class="upper muted">Game over</div>
+          <div class="verdict">No winner this time!</div>
+          <p class="muted">Nobody made it to the end.</p>`;
+        body += `
+          ${(() => {
+            if (!names.length && out[me] === G.qIndex) return '<p class="verdict" style="font-size:26px;margin-top:6px">You lasted as long as anyone!</p>';
+            const fp = finishingPlace(G, me); return fp ?`<p class="verdict" style="font-size:26px;margin-top:6px">You finished ${fp.tied ? 'joint ' : ''}${ordinal(fp.place)}${G.playerCount ? ` of ${G.playerCount}` : ''}</p>` : ''; })()}
+          ${isOut ? `<p class="muted">You went out on question ${out[me] + 1}. Thanks for playing!</p>` : ''}
           <button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
       }
     }
