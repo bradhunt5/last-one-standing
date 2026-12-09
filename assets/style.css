@@ -290,3 +290,5 @@ body.hurry::after {
 /* waiting for the host to start the clock */
 .timer.ready, .p-timer.ready { --p: 1; opacity: .6; }
 .p-opts.waiting .p-opt { opacity: .55; }
+
+.sound-big { margin-top: 10px; }

@@ -172,13 +172,13 @@
   function toggleSound() {
     Sfx.setEnabled(!Sfx.enabled);
     try { localStorage.setItem('lots-sfx-player', Sfx.enabled ? 'on' : 'off'); } catch (err) { /* ignore */ }
-    if (Sfx.enabled) Sfx.ding();
-    document.querySelectorAll('[data-act="sfx"]').forEach(b => {
+    if (Sfx.enabled) { Sfx.unlock(); Sfx.ding(); } // still inside the tap, so phones allow the sound
+    document.querySelectorAll('.sound-btn').forEach(b => {
       b.textContent = Sfx.enabled ? '🔊' : '🔇';
       b.setAttribute('aria-label', Sfx.enabled ? 'Sound on' : 'Sound off');
     });
-    const hint = document.getElementById('soundhint');
-    if (hint) hint.textContent = Sfx.enabled ? 'Countdown sounds on 🔊' : 'Tap 🔇 at the top for countdown sounds';
+    const big = document.getElementById('soundhint');
+    if (big) big.textContent = Sfx.enabled ? '🔊 Sound on (tap to mute)' : '🔇 Tap to turn sound on';
   }
 
   const playerSounds = countdownSounds();
@@ -255,7 +255,7 @@
         <div class="verdict">You're in!</div>
         <p class="muted">Look for <b>${esc(name)}</b> on the big screen.</p>
         <div class="banner" style="width:100%">Waiting for the host to start<span class="dots"></span>
-          <div class="muted" id="soundhint" style="font-weight:600;margin-top:4px">${Sfx.enabled ? 'Countdown sounds on 🔊' : 'Tap 🔇 at the top for countdown sounds'}</div>
+          <button class="btn btn-ghost btn-sm sound-big" data-act="sfx" id="soundhint">${Sfx.enabled ? '🔊 Sound on (tap to mute)' : '🔇 Tap to turn sound on'}</button>
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
     } else if (G.phase === 'reading' || G.phase === 'question' || G.phase === 'locked') {
