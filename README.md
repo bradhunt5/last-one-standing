@@ -14,7 +14,9 @@ for the live part. Setup takes about 10 minutes, no card needed.
 ## Game rules
 
 - Players join in the lobby. Once the game starts, nobody new can join.
-- Each question has a countdown (10 to 60 seconds, you choose). Players get one tap, no changing their mind.
+- Each question appears first so you can read it out; players can see it but can't answer yet.
+  When you're ready, press **Start the clock** (or Space) and the countdown begins.
+- Each question has a countdown (10 to 60 seconds, you choose, or set per question). Players get one tap, no changing their mind.
 - The host presses **Reveal**: the right answer lights up, with how many people picked each option.
 - Everyone still in who got it wrong or didn't answer is out. Players who are out can still watch along on their phone.
 - If two or more are still in and *none* of them get a question right, they all survive that round.
@@ -31,14 +33,23 @@ Host keyboard shortcut: **Space** (or Enter / →) presses the big button, so yo
 One question per row, in this order (see `questions.csv`):
 
 ```
-question,A,B,C,D,answer,label
-Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%
+question,A,B,C,D,answer,label,seconds,image
+Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%,,
+Which snowman is different from the others?,Snowman A,Snowman B,Snowman C,Snowman D,D,80%,30,images/snowmen.png
 ```
 
 - `answer` is the letter of the correct option.
 - `label` is optional. It shows as a badge above the question, e.g. `90%` … `1%` if you want to order
   your questions from easiest to hardest.
-- Put quotes round anything containing a comma.
+- `seconds` is optional: the countdown for that question (5 to 300). Leave it blank to use the time you pick on the setup screen.
+- `image` is optional: a picture shown with the question on the big screen and on phones. Put the picture in the
+  `images` folder of this repo and write its path, e.g. `images/snowmen.png`.
+- Put quotes round anything containing a comma. A question can run over several lines (inside the quotes),
+  and the line breaks are kept on screen.
+
+**Keep your real question file off GitHub.** This repo is public, so anything in it can be read by players.
+Keep the CSV on your own computer and load it with *Load CSV file* on the night. (A `private/` folder is ignored by git
+if you want to keep it alongside the code.) Pictures do have to be in the repo, so give them names that don't give the answer away.
 - Easiest is to keep them in Excel or Google Sheets and either copy and paste the cells into the host
   screen, or save as **CSV UTF-8** and use *Load CSV file*.
 

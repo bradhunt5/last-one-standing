@@ -86,7 +86,7 @@ function parseQuestions(text) {
   rows.forEach((r, idx) => {
     const cells = r.map(s => s.trim());
     if (idx === 0 && /^question/i.test(cells[0])) return; // header row
-    const [q, a, b, c, d, ans, label] = cells;
+    const [q, a, b, c, d, ans, label, secs, image] = cells;
     const line = idx + 1;
     if (!q) { errors.push(`Row ${line}: missing the question`); return; }
     const opts = [a, b, c, d];
@@ -98,7 +98,9 @@ function parseQuestions(text) {
       if (k >= 0) A = LETTERS[k];
     }
     if (!LETTERS.includes(A)) { errors.push(`Row ${line}: the correct answer should be A, B, C or D (got "${ans || ''}")`); return; }
-    questions.push({ q, opts, ans: A, label: label || '' });
+    const n = parseInt(secs, 10);
+    if (secs && !(n >= 5 && n <= 300)) { errors.push(`Row ${line}: seconds should be a number from 5 to 300 (got "${secs}")`); return; }
+    questions.push({ q, opts, ans: A, label: label || '', secs: n || 0, image: image || '' });
   });
   return { questions, errors };
 }
@@ -109,8 +111,8 @@ function csvField(s) {
 }
 
 function toCSV(qs) {
-  const lines = ['question,A,B,C,D,answer,label'];
-  qs.forEach(q => lines.push([q.q, ...q.opts, q.ans, q.label || ''].map(csvField).join(',')));
+  const lines = ['question,A,B,C,D,answer,label,seconds,image'];
+  qs.forEach(q => lines.push([q.q, ...q.opts, q.ans, q.label || '', q.secs || '', q.image || ''].map(csvField).join(',')));
   return lines.join('\n');
 }
 

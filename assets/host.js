@@ -73,8 +73,9 @@
           <button class="btn btn-primary" id="resume">Resume that game</button></div>` : ''}
         <section class="card">
           <h2>1. Load your questions</h2>
-          <p class="muted">One question per row: <code>question, A, B, C, D, answer, label</code>. The answer is the letter of the right option.
-          The label is optional (for example <code>90%</code>) and shows above the question. You can paste straight from Excel or Google Sheets.</p>
+          <p class="muted">One question per row: <code>question, A, B, C, D, answer, label, seconds, image</code>. The answer is the letter of the right option.
+          The last three are optional: a label such as <code>90%</code> shown above the question, a time in seconds for that question
+          (otherwise the time below is used), and a picture such as <code>images/snowmen.png</code>. You can paste straight from Excel or Google Sheets.</p>
           <textarea id="qtext" spellcheck="false" placeholder="question,A,B,C,D,answer,label&#10;Which of these is the odd one out?,Square,Triangle,Circle,Pentagon,C,90%">${draftQs.length ? esc(toCSV(draftQs)) : ''}</textarea>
           <div class="row">
             <label class="btn btn-ghost">Load CSV file…<input type="file" id="qfile" accept=".csv,.tsv,.txt" hidden></label>
@@ -125,7 +126,7 @@
     if (qs.length) {
       h += `<div class="qlist"><table>${qs.map((q, i) => `<tr>
         <td class="muted">${i + 1}</td>
-        <td>${q.label ? `<span class="pill sm">${esc(q.label)}</span> ` : ''}${esc(q.q)}</td>
+        <td>${q.label ? `<span class="pill sm">${esc(q.label)}</span> ` : ''}${esc(q.q)}${q.image ? ' 🖼' : ''}${q.secs ? ` <span class="muted">· ${q.secs}s</span>` : ''}</td>
         <td class="ok">${q.ans}: ${esc(q.opts[LETTERS.indexOf(q.ans)])}</td></tr>`).join('')}</table></div>`;
     }
     $('#qstatus').innerHTML = h;
@@ -143,7 +144,7 @@
       if (!c) throw new Error('Could not find a free room code. Try again.');
       const g = {
         hostUid: store.uid, phase: 'lobby', createdAt: Date.now(),
-        qIndex: -1, total: draftQs.length, duration, question: null, correct: null, endsAt: 0,
+        qIndex: -1, total: draftQs.length, duration, baseDuration: duration, question: null, correct: null, endsAt: 0,
         out: {}, kicked: {}, reprieve: false, stats: null,
         playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
       };
@@ -215,18 +216,24 @@
     askQuestion(0);
   }
 
+  // Show the question so the host can read it out. Nobody can answer until startClock().
   function askQuestion(i) {
     clearBots();
     const q = gameQs[i];
     const alive = alivePlayers();
     patch({
-      phase: 'question', qIndex: i,
-      question: { text: q.q, options: q.opts, label: q.label || '' },
-      correct: null, reprieve: false, stats: null,
-      endsAt: Date.now() + G.duration * 1000,
+      phase: 'reading', qIndex: i,
+      question: { text: q.q, options: q.opts, label: q.label || '', image: q.image || '' },
+      duration: q.secs || G.baseDuration || G.duration,
+      correct: null, reprieve: false, stats: null, endsAt: 0,
       aliveCount: alive.length, playerCount: players.length,
     });
-    runBots(i);
+  }
+
+  function startClock() {
+    if (!G || G.phase !== 'reading') return;
+    patch({ phase: 'question', endsAt: Date.now() + G.duration * 1000 });
+    runBots(G.qIndex);
   }
 
   function lock() {
@@ -335,6 +342,7 @@
           try { await navigator.clipboard.writeText(joinUrl()); toast('Join link copied'); }
           catch (err) { prompt('Copy this link:', joinUrl()); }
           break;
+        case 'go': startClock(); break;
         case 'lock': lock(); break;
         case 'reveal': reveal(); break;
         case 'next': next(); break;
@@ -373,7 +381,7 @@
   }
 
   function draw() {
-    Music.setWanted(!!G && G.phase !== 'question');
+    Music.setWanted(!!G && G.phase !== 'question' && G.phase !== 'reading');
     if (!G) return;
     if (G.phase === 'lobby') drawLobby();
     else if (G.phase === 'over') drawOver();
@@ -435,7 +443,11 @@
     }).join('');
 
     let status = '', btn = '';
-    if (G.phase === 'question') {
+    if (G.phase === 'reading') {
+      status = `<div class="timer ready"><span>${G.duration}</span></div>
+        <div class="result">📣 Read the question out, then start the clock</div>`;
+      btn = `<button class="btn btn-primary btn-xl" data-act="go" data-primary>Start the clock ⏱</button>`;
+    } else if (G.phase === 'question') {
       const pct = alive.length ? answered / alive.length * 100 : 0;
       status = `<div class="timer" id="timer"><span>${G.duration}</span></div>
         <div><div><b id="answered">${answered}</b> of <span id="alivecount">${alive.length}</span> answered</div><div class="progress"><i id="aprog" style="width:${pct}%"></i></div></div>`;
@@ -479,6 +491,7 @@
         <main class="stage">
           ${q.label ? `<div class="label-badge">${esc(q.label)}</div>` : ''}
           <h1 class="question">${esc(q.text)}</h1>
+          ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="Picture for this question">` : ''}
           <div class="opt-grid">${opts}</div>
         </main>
         <footer class="host-foot">

@@ -243,13 +243,14 @@
           <div class="muted" id="soundhint" style="font-weight:600;margin-top:4px">${Sfx.enabled ? 'Countdown sounds on 🔊' : 'Tap 🔇 at the top for countdown sounds'}</div>
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
-    } else if (G.phase === 'question' || G.phase === 'locked') {
+    } else if (G.phase === 'reading' || G.phase === 'question' || G.phase === 'locked') {
       const rem = remaining();
       const open = G.phase === 'question' && rem > 0;
       const interactive = open && !isOut && !mine;
-      const cls = isOut ? 'spectate' : (interactive ? '' : 'locked');
+      const cls = isOut ? 'spectate' : G.phase === 'reading' ? 'waiting' : (interactive ? '' : 'locked');
       let banner = '';
       if (isOut) banner = '<div class="banner out">You\'re out. Play along for fun!</div>';
+      else if (G.phase === 'reading') banner = '<div class="banner">📣 Listen carefully. The clock starts when the host is ready<span class="dots"></span></div>';
       else if (mine && G.phase === 'question') banner = `<div class="banner">Locked in <b>${mine}</b>. Waiting for everyone else<span class="dots"></span></div>`;
       else if (mine) banner = `<div class="banner">Answers locked. You said <b>${mine}</b>. Fingers crossed 🤞</div>`;
       else if (!open) banner = '<div class="banner out">⏰ Time\'s up, no answer from you.</div>';
@@ -259,8 +260,9 @@
           ${G.question.label ? `<span class="pill sm">${esc(G.question.label)}</span>` : ''}
           ${G.phase === 'locked' ? '<span class="timer-sm">🔒</span>' : ''}
         </div>
-        ${G.phase === 'question' ? timerHtml(rem) : ''}
+        ${G.phase === 'question' ? timerHtml(rem) : G.phase === 'reading' ? `<div class="p-timer ready" aria-label="${G.duration} seconds once the clock starts"><span>${G.duration}</span></div>` : ''}
         <h2 class="p-question">${esc(G.question.text)}</h2>
+        ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question">` : ''}
         ${optionsHtml(cls, interactive, mine, null)}
         ${banner}`;
     } else if (G.phase === 'reveal') {

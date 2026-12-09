@@ -281,3 +281,12 @@ body.hurry::after {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* questions keep their line breaks (e.g. lists of clues) */
+.question, .p-question { white-space: pre-line; }
+/* question pictures */
+.q-img { display: block; max-width: min(100%, 1000px); max-height: 30vh; margin: -10px auto 28px; border-radius: 14px; background: #fff; }
+.p-img { display: block; width: 100%; max-height: 180px; object-fit: contain; margin: -6px 0 16px; border-radius: 12px; background: #fff; }
+/* waiting for the host to start the clock */
+.timer.ready, .p-timer.ready { --p: 1; opacity: .6; }
+.p-opts.waiting .p-opt { opacity: .55; }
