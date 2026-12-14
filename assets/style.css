@@ -307,3 +307,6 @@ body.hurry::after {
 .dn { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dl { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) { .over-grid { grid-template-columns: 1fr; } }
+
+/* answered, but the clock is still running: other answers stay tappable */
+.p-opts.picked .p-opt:not(.chosen) { opacity: .55; }

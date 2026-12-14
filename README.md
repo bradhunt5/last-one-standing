@@ -16,7 +16,7 @@ for the live part. Setup takes about 10 minutes, no card needed.
 - Players join in the lobby. Once the game starts, nobody new can join.
 - Each question appears first so you can read it out; players can see it but can't answer yet.
   When you're ready, press **Start the clock** (or Space) and the countdown begins.
-- Each question has a countdown (10 to 60 seconds, you choose, or set per question). Players get one tap, no changing their mind.
+- Each question has a countdown (10 to 60 seconds, you choose, or set per question). Players can change their answer as often as they like until the clock runs out; their last answer counts.
 - The host presses **Reveal**: the right answer lights up, with how many people picked each option.
 - Everyone still in who got it wrong or didn't answer is out. Players who are out can still watch along on their phone.
 - Wrong (or no answer) means out, even if that is everyone left. If nobody still in gets a question right, they all go out and the game ends with no winner.

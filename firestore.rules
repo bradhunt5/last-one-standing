@@ -5,8 +5,8 @@ rules_version = '2';
 //
 // - Only the host who created a game can change it (phase, question, who's out).
 // - Players can join only while the game is in the lobby.
-// - A player can only write their own answer, once per question,
-//   only while that question is open, and only if they're still in.
+// - A player can only write their own answer (and change it) while that
+//   question is open, and only if they're still in.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -40,13 +40,12 @@ service cloud.firestore {
           && request.resource.data.name.size() <= 20
           && request.resource.data.q == -1;
 
-        // answering
+        // answering (and changing your answer while the question is still open)
         allow update: if signedIn()
           && pid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['q', 'answer', 'at'])
           && game(code).phase == 'question'
           && request.resource.data.q == game(code).qIndex
-          && resource.data.q != game(code).qIndex
           && request.resource.data.answer in ['A', 'B', 'C', 'D']
           && !(pid in game(code).out);
       }

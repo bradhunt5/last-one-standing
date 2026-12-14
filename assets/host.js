@@ -188,9 +188,7 @@
     if (G.phase === 'question') {
       const alive = alivePlayers();
       const answered = alive.filter(p => p.q === G.qIndex && p.answer).length;
-      if (alive.length && answered >= alive.length && !autoLockTimer) {
-        autoLockTimer = setTimeout(() => { autoLockTimer = null; if (G && G.phase === 'question') lock(); }, 1200);
-      }
+      // No early lock when everyone has answered: players can change their minds until the clock ends.
       // update just the counter, so the countdown's pulse isn't restarted by a redraw on every answer
       const el = document.getElementById('answered');
       if (el && !renderTimer) {

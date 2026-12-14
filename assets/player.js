@@ -146,16 +146,19 @@
   async function answer(L) {
     if (!G || G.phase !== 'question') return;
     const i = G.qIndex;
-    if (answers[i] || ((G.out || {})[me] != null) || remaining() <= 0) return;
+    if (((G.out || {})[me] != null) || remaining() <= 0) return;
+    // players can change their mind until the clock runs out; the last answer counts
+    const prev = answers[i];
+    if (prev === L) return;
     answers[i] = L;
     save();
     render();
     try {
       await store.updatePlayer(code, me, { q: i, answer: L, at: Date.now() });
     } catch (e) {
-      delete answers[i];
+      if (prev) answers[i] = prev; else delete answers[i];
       save();
-      toast('Too late, answers were already locked.', 'bad');
+      toast(prev ? `Too late to change. Your answer stays as ${prev}.` : 'Too late, answers were already locked.', 'bad');
       render();
     }
   }
@@ -261,12 +264,12 @@
     } else if (G.phase === 'reading' || G.phase === 'question' || G.phase === 'locked') {
       const rem = remaining();
       const open = G.phase === 'question' && rem > 0;
-      const interactive = open && !isOut && !mine;
-      const cls = isOut ? 'spectate' : G.phase === 'reading' ? 'waiting' : (interactive ? '' : 'locked');
+      const interactive = open && !isOut;
+      const cls = isOut ? 'spectate' : G.phase === 'reading' ? 'waiting' : !interactive ? 'locked' : mine ? 'picked' : '';
       let banner = '';
       if (isOut) banner = '<div class="banner out">You\'re out. Play along for fun!</div>';
       else if (G.phase === 'reading') banner = '<div class="banner">📣 Listen carefully. The clock starts when the host is ready<span class="dots"></span></div>';
-      else if (mine && G.phase === 'question') banner = `<div class="banner">Locked in <b>${mine}</b>. Waiting for everyone else<span class="dots"></span></div>`;
+      else if (mine && open) banner = `<div class="banner">You picked <b>${mine}</b>. Tap a different answer to change it before the time runs out.</div>`;
       else if (mine) banner = `<div class="banner">Answers locked. You said <b>${mine}</b>. Fingers crossed 🤞</div>`;
       else if (!open) banner = '<div class="banner out">⏰ Time\'s up, no answer from you.</div>';
       body = `
