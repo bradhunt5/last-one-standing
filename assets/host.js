@@ -233,7 +233,8 @@
     const alive = alivePlayers();
     patch({
       phase: 'reading', qIndex: i,
-      question: { text: q.q, options: q.opts, label: q.label || '', image: imageUrl(q.image) },
+      // only the label goes out now; the question is sent when the clock starts, so nobody can peek
+      question: { text: '', options: ['', '', '', ''], label: q.label || '', image: '' },
       duration: q.secs || G.baseDuration || G.duration,
       correct: null, reprieve: false, stats: null, endsAt: 0, appVersion: APP_VERSION,
       aliveCount: alive.length, playerCount: players.length,
@@ -242,7 +243,11 @@
 
   function startClock() {
     if (!G || G.phase !== 'reading') return;
-    patch({ phase: 'question', endsAt: Date.now() + G.duration * 1000 });
+    const q = gameQs[G.qIndex];
+    patch({
+      phase: 'question', endsAt: Date.now() + G.duration * 1000,
+      question: { text: q.q, options: q.opts, label: q.label || '', image: imageUrl(q.image) },
+    });
     runBots(G.qIndex);
   }
 
@@ -507,10 +512,14 @@
           </div>
         </header>
         <main class="stage">
+          ${G.phase === 'reading' ? `
+          <div class="upper muted" style="font-size:20px;margin-bottom:10px">Question ${i + 1} of ${G.total}</div>
+          <div class="label-hero">${esc(q.label || 'Q' + (i + 1))}</div>
+          ${q.label ? '<div class="upper muted" style="font-size:22px">question</div>' : ''}` : `
           ${q.label ? `<div class="label-badge">${esc(q.label)}</div>` : ''}
           <h1 class="question">${esc(q.text)}</h1>
           ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="Picture for this question">` : ''}
-          <div class="opt-grid">${opts}</div>
+          <div class="opt-grid">${opts}</div>`}
         </main>
         <footer class="host-foot">
           <div class="status">${status}</div>

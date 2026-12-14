@@ -104,7 +104,7 @@
     app.innerHTML = '<div class="center-screen"><div class="spinner"></div></div>';
     unsub = store.watchGame(code, g => {
       G = g;
-      if (G && G.appVersion && APP_VERSION && G.appVersion !== APP_VERSION && refreshToLatest(G.appVersion)) return;
+      if (G && G.appVersion && APP_VERSION && G.appVersion > APP_VERSION && refreshToLatest(G.appVersion)) return; // only when the host is newer
       if (G && G.phase === 'question' && seenAt[G.qIndex] == null) seenAt[G.qIndex] = Date.now();
       render();
     }, e => toast(friendlyError(e), 'bad'));
@@ -261,7 +261,15 @@
           <button class="btn btn-ghost btn-sm sound-big" data-act="sfx" id="soundhint">${Sfx.enabled ? '🔊 Sound on (tap to mute)' : '🔇 Tap to turn sound on'}</button>
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
-    } else if (G.phase === 'reading' || G.phase === 'question' || G.phase === 'locked') {
+    } else if (G.phase === 'reading') {
+      body = `<div class="p-center">
+        <div class="upper muted">Question ${i + 1} of ${G.total}</div>
+        <div class="p-label-hero">${esc(G.question.label || 'Q' + (i + 1))}</div>
+        ${G.question.label ? '<div class="upper muted">question</div>' : ''}
+        ${isOut ? '<div class="banner out" style="width:100%">You\'re out. Play along for fun!</div>'
+          : `<div class="banner" style="width:100%">📣 Listen carefully. The question appears when the clock starts<span class="dots"></span></div>`}
+      </div>`;
+    } else if (G.phase === 'question' || G.phase === 'locked') {
       const rem = remaining();
       const open = G.phase === 'question' && rem > 0;
       const interactive = open && !isOut;

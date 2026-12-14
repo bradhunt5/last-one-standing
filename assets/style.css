@@ -310,3 +310,15 @@ body.hurry::after {
 
 /* answered, but the clock is still running: other answers stay tappable */
 .p-opts.picked .p-opt:not(.chosen) { opacity: .55; }
+
+/* while the host reads the question out: just the big percentage */
+.label-hero {
+  font-size: clamp(120px, 24vw, 340px); font-weight: 900; line-height: .9; color: var(--accent);
+  letter-spacing: -.02em; text-shadow: 0 0 60px rgba(255, 211, 77, .35); margin-bottom: 18px;
+  animation: hero-in .5s ease-out;
+}
+.p-label-hero {
+  font-size: 108px; font-weight: 900; line-height: .95; color: var(--accent);
+  text-shadow: 0 0 40px rgba(255, 211, 77, .35); animation: hero-in .5s ease-out;
+}
+@keyframes hero-in { from { transform: scale(.8); } to { transform: none; } }
