@@ -31,7 +31,35 @@
   const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } };
   const soundButtons = () => `
     <button class="btn btn-ghost btn-sm ${Sfx.enabled ? '' : 'off'}" data-act="sfx" title="Countdown sound effects">${Sfx.enabled ? '🔊' : '🔇'} Effects</button>
-    <button class="btn btn-ghost btn-sm ${Music.enabled ? '' : 'off'}" data-act="music" title="Background Christmas music">🎵 Music</button>`;
+    <button class="btn btn-ghost btn-sm ${Music.enabled ? '' : 'off'}" data-act="music" title="Background Christmas music">🎵 Music</button>
+    <button class="btn btn-ghost btn-sm" data-act="presenter" title="A private window with the question and answer, for your own screen">🖥 Presenter view</button>`;
+
+  // ---------- presenter view (a second window in this browser) ----------
+  const chan = 'BroadcastChannel' in window ? new BroadcastChannel('lots-control') : null;
+  function syncPresenter(answered, aliveCount) {
+    if (!chan) return;
+    if (!G) { chan.postMessage({ type: 'state', G: null }); return; }
+    const alive = alivePlayers();
+    const prim = app.querySelector('[data-primary]');
+    chan.postMessage({
+      type: 'state', code, G,
+      q: gameQs[G.qIndex] || null, first: gameQs[0] || null,
+      primary: prim && !prim.disabled ? { act: prim.dataset.act, label: prim.textContent.trim() } : null,
+      answered: answered != null ? answered : alive.filter(p => p.q === G.qIndex && p.answer).length,
+      alive: aliveCount != null ? aliveCount : alive.length,
+    });
+  }
+  if (chan) {
+    chan.onmessage = e => {
+      const m = e.data || {};
+      if (m.type === 'hello') syncPresenter();
+      if (m.type === 'act' && G && m.code === code) {
+        if (m.act === 'lock') { lock(); return; } // the presenter window already asked to confirm
+        const b = app.querySelector(`[data-primary][data-act="${m.act}"]`);
+        if (b && !b.disabled) b.click();
+      }
+    };
+  }
   const hostSounds = countdownSounds();
   const logo = (cls = '') => `<div class="logo ${cls}"><i aria-hidden="true">🎄</i>LAST <span>ELF</span> STANDING</div>`;
 
@@ -65,6 +93,7 @@
   function renderSetup(resumable) {
     G = null; code = null;
     Music.setWanted(false);
+    if (typeof syncPresenter === 'function') syncPresenter();
     const phaseText = g => g.phase === 'lobby' ? 'waiting in the lobby' : `on question ${g.qIndex + 1} of ${g.total}`;
     app.innerHTML = `
       <div class="setup wrap">
@@ -195,6 +224,7 @@
         el.textContent = answered;
         document.getElementById('alivecount').textContent = alive.length;
         document.getElementById('aprog').style.width = (alive.length ? answered / alive.length * 100 : 0) + '%';
+        syncPresenter(answered, alive.length);
         return;
       }
     }
@@ -368,6 +398,7 @@
         case 'next': next(); break;
         case 'end': endGame(); break;
         case 'new': newGame(); break;
+        case 'presenter': window.open('presenter.html' + location.search.replace(/[?&]t=\d+/, ''), 'lots-presenter', 'width=1000,height=780'); break;
       }
     } finally {
       setTimeout(() => { busy = false; }, 250);
@@ -406,6 +437,7 @@
     if (G.phase === 'lobby') drawLobby();
     else if (G.phase === 'over') drawOver();
     else drawGame();
+    syncPresenter();
     tick();
   }
 
