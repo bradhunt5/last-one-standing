@@ -132,7 +132,7 @@ function awardDetail(a) {
   if (a.k === 'top' || a.k === 'ghostgame') return `${fmtPts(a.pts)} points`;
   if (a.k === 'elf' || a.k === 'grinchyear') return `${a.n} times`;
   if (a.k === 'miracle' || a.k === 'soclose') return `${a.from} → ${a.to}`;
-  if (a.k === 'flock') return a.opt || '';
+  if (a.k === 'flock') return a.opt ? `“${a.opt}”` : '';
   if (a.k === 'photo') return `${(a.gap / 1000).toFixed(2)}s apart`;
   if (a.k === 'slow') return `${(a.ms / 1000).toFixed(1)}s average`;
   if (a.k === 'snowflake') return `question ${a.q + 1}${a.ms != null ? ', ' + (a.ms / 1000).toFixed(1) + 's' : ''}`;
