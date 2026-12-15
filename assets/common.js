@@ -115,6 +115,29 @@ function ghostBoard(G) {
     .sort((a, b) => b.pts - a.pts || b.outQ - a.outQ);
 }
 
+// Santa's Nice List: everyone still in, ranked by speed points.
+function niceBoard(G) {
+  const names = G.names || {}, out = G.out || {}, scores = G.scores || {}, kicked = G.kicked || {};
+  return Object.keys(names).filter(id => out[id] == null && !kicked[id])
+    .map(id => ({ id, name: names[id], pts: scores[id] || 0 }))
+    .sort((a, b) => b.pts - a.pts);
+}
+
+// Ranked rows for a board. Equal points share a place. `me` is highlighted; `max` rows are shown,
+// plus `me` underneath if they are further down.
+function boardRows(list, max, me) {
+  let rank = 0;
+  const rows = list.map((g, k) => {
+    if (k === 0 || g.pts !== list[k - 1].pts) rank = k + 1;
+    return { ...g, rank };
+  });
+  const row = g => `<li class="${g.id === me ? 'me' : ''}"><span class="pl">${g.rank}</span><span class="nm">${esc(g.name)}</span><span class="pts">${fmtPts(g.pts)}</span></li>`;
+  const shown = rows.slice(0, max);
+  const mine = me ? rows.findIndex(g => g.id === me) : -1;
+  return `<ol class="gboard">${shown.map(row).join('')}${mine >= max ? '<li class="gap">⋯</li>' + row(rows[mine]) : ''}</ol>`
+    + (list.length > max && mine < max ? `<div class="muted gmore">and ${list.length - max} more</div>` : '');
+}
+
 // Award cards, for the big screen, phones and the presenter view.
 function awardsHtml(list, cls) {
   if (!list || !list.length) return '';

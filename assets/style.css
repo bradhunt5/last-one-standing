@@ -406,3 +406,24 @@ body.hurry::after {
 .stage.revealed .list-card h3 { font-size: 17px; margin-bottom: 8px; }
 .stage.revealed .lchips { max-height: 12vh; }
 .over-grid .standings ol { max-height: 38vh; }
+
+/* ---- between rounds: Ghosts | awards | Nice List ---- */
+.label-hero.compact { font-size: clamp(70px, 9vw, 150px); margin-bottom: 2px; }
+.scoreboard { display: grid; grid-template-columns: 1fr minmax(300px, .9fr) 1fr; gap: 20px; width: 100%; max-width: 1500px; margin-top: 18px; align-items: start; text-align: left; }
+.scoreboard .list-card { min-width: 0; }
+.scoreboard .list-card.nice { border-color: rgba(255, 211, 77, .45); }
+.scoreboard .list-card h3, .sb-mid h3 { font-size: 20px; margin: 0 0 8px; }
+.scoreboard .gboard { overflow: hidden; }
+.scoreboard .gboard li { padding: 5px 0; font-size: 17px; }
+.scoreboard .nice .pts { color: var(--accent); }
+.sb-mid { text-align: center; }
+.awards.stack { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 4px; }
+.awards.stack .award { padding: 8px 14px 8px 10px; }
+.awards.stack .aw-icon { font-size: 28px; }
+.awards.stack .aw-name { font-size: 18px; }
+.sb-naughty { margin-top: 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid rgba(255, 77, 94, .5); background: rgba(255, 77, 94, .08); color: #ffb3ba; font-size: 15px; text-align: left; }
+.gboard li.gap { justify-content: center; color: var(--muted); padding: 2px 0; border-bottom: 0; }
+.gmore { font-size: 13px; padding-top: 6px; }
+.roster.nice .gboard { padding-bottom: 10px; }
+.roster.nice .pts { color: var(--accent); }
+@media (max-width: 1000px) { .scoreboard { grid-template-columns: 1fr; } }

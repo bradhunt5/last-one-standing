@@ -245,15 +245,9 @@
     if (gone.length) h += `<div class="roster naughty"><div class="r-head">😈 Santa's Naughty List · <b>${gone.length}</b> went out</div>
       <div class="rchips">${gone.map(id => chip(id, ' gone')).join('')}</div></div>`;
     h += `<details class="roster nice" ${rosterOpen ? 'open' : ''}><summary>😇 Santa's Nice List · <b>${alive.length}</b> still in</summary>
-      <div class="rchips">${alive.map(id => chip(id, '')).join('')}</div></details>`;
+      ${boardRows(niceBoard(G), 10, me)}</details>`;
     const ghosts = ghostBoard(G);
-    if (ghosts.length) {
-      const myRank = ghosts.findIndex(g => g.id === me);
-      const top = ghosts.slice(0, 5);
-      h += `<div class="roster ghosts"><div class="r-head">👻 Ghosts of Christmas Past</div><ol class="gboard">${top.map((g, k) =>
-        `<li class="${g.id === me ? 'me' : ''}"><span class="pl">${k + 1}</span><span class="nm">${esc(g.name)}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}
-        ${myRank >= 5 ? `<li class="me"><span class="pl">${myRank + 1}</span><span class="nm">${esc(name)}</span><span class="pts">${fmtPts(ghosts[myRank].pts)}</span></li>` : ''}</ol></div>`;
-    }
+    if (ghosts.length) h += `<div class="roster ghosts"><div class="r-head">👻 Ghosts of Christmas Past · ${ghosts.length}</div>${boardRows(ghosts, 10, me)}</div>`;
     return h;
   }
 

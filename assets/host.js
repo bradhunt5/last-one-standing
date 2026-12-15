@@ -610,15 +610,15 @@
         </header>
         <main class="stage${rev ? ' revealed' : ''}">
           ${G.phase === 'reading' ? `
-          <div class="upper muted" style="font-size:20px;margin-bottom:10px">Question ${i + 1} of ${G.total}</div>
-          <div class="label-hero">${esc(q.label || 'Q' + (i + 1))}</div>
-          ${q.label ? '<div class="upper muted" style="font-size:22px">question</div>' : ''}` : `
+          <div class="upper muted" style="font-size:20px;margin-bottom:6px">Question ${i + 1} of ${G.total}</div>
+          <div class="label-hero compact">${esc(q.label || 'Q' + (i + 1))}</div>
+          ${q.label ? '<div class="upper muted" style="font-size:20px">question</div>' : ''}` : `
           ${q.label ? `<div class="label-badge">${esc(q.label)}</div>` : ''}
           <h1 class="question">${esc(q.text)}</h1>
           ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="Picture for this question">` : ''}
           <div class="opt-grid">${opts}</div>
           ${rev ? awardsHtml(G.awards) + naughtyHtml() : ''}`}
-          ${G.phase === 'reading' ? listsHtml() : ''}
+          ${G.phase === 'reading' ? scoreboardHtml() : ''}
         </main>
         <footer class="host-foot">
           <div class="status">${status}</div>
@@ -676,16 +676,24 @@
       <div class="lchips">${shown.map(p => `<span class="lchip">${esc(p.name)}</span>`).join('')}${gone.length > shown.length ? `<span class="muted">and ${gone.length - shown.length} more</span>` : ''}</div></div>`;
   }
 
-  // Before each question: everyone still in, and the best of the ghosts.
-  function listsHtml() {
-    const nice = alivePlayers(), ghosts = ghostBoard(G).slice(0, 5);
-    const shown = nice.slice(0, 80);
-    return `<div class="lists">
+  // Between rounds: the Ghosts of Christmas Past on the left, last round's awards (and who went
+  // out) in the middle, and Santa's Nice List on the right, both ranked by speed points.
+  function scoreboardHtml() {
+    const nice = niceBoard(G), ghosts = ghostBoard(G);
+    const prevQ = G.qIndex - 1;
+    const last = (G.history || []).find(h => h.q === prevQ);
+    const gone = prevQ >= 0 ? players.filter(p => G.out[p.id] === prevQ) : [];
+    const MAX = 10;
+    return `<div class="scoreboard">
+      <div class="list-card ghosts"><h3>👻 Ghosts of Christmas Past <span class="muted">· ${ghosts.length}</span></h3>
+        ${ghosts.length ? boardRows(ghosts, MAX) : '<p class="muted">Nobody is out yet. Players who go out keep answering here for points.</p>'}</div>
+      <div class="sb-mid">
+        <h3>${prevQ >= 0 ? `🏆 Question ${prevQ + 1} awards` : '🏆 Awards'}</h3>
+        ${last && last.awards.length ? awardsHtml(last.awards, 'stack') : `<p class="muted">${prevQ >= 0 ? 'No awards last round.' : 'Awards appear after each round.'}</p>`}
+        ${gone.length ? `<div class="sb-naughty"><b>😈 Naughty List:</b> ${gone.slice(0, 12).map(p => esc(p.name)).join(', ')}${gone.length > 12 ? ` and ${gone.length - 12} more` : ''}</div>` : ''}
+      </div>
       <div class="list-card nice"><h3>😇 Santa's Nice List <span class="muted">· ${nice.length} still in</span></h3>
-        <div class="lchips">${shown.map(p => `<span class="lchip">${esc(p.name)}</span>`).join('')}${nice.length > shown.length ? `<span class="muted">and ${nice.length - shown.length} more</span>` : ''}</div></div>
-      ${ghosts.length ? `<div class="list-card ghosts"><h3>👻 Ghosts of Christmas Past</h3><ol class="gboard">${ghosts.map(g =>
-        `<li><span class="nm">${esc(g.name)}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}</ol>
-        <p class="muted" style="margin:6px 0 0;font-size:13px">Out, but still answering for points</p></div>` : ''}
+        ${boardRows(nice, MAX)}</div>
     </div>`;
   }
 
