@@ -67,19 +67,38 @@ function finishingPlace(G, id) {
 
 // ---- Speed points and round awards ------------------------------------------
 
-// A right answer is worth 500 to 1000 points: the faster it was locked in, the more.
-// The end-of-game awards: top scorer, and whoever was Santa's Little Helper most often.
+// The end-of-game awards. Each one is left out if nobody really earned it.
 function finalAwards(G) {
   const names = G.names || {}, scores = G.scores || {}, list = [];
-  const top = Object.entries(scores).filter(([id]) => names[id]).sort((a, b) => b[1] - a[1])[0];
+  const has = id => id && names[id];
+  const most = counts => Object.entries(counts).filter(([id]) => has(id)).sort((a, b) => b[1] - a[1])[0];
+  const top = most(scores);
   if (top) list.push({ k: 'top', id: top[0], name: names[top[0]], pts: top[1] });
-  const n = {};
-  (G.history || []).forEach(h => h.awards.forEach(a => { if (a.k === 'helper' || a.k === 'star') n[a.id] = (n[a.id] || 0) + 1; }));
-  const elf = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
-  if (elf && elf[1] >= 2 && names[elf[0]]) list.push({ k: 'elf', id: elf[0], name: names[elf[0]], n: elf[1] });
+  const tally = keys => {
+    const n = {};
+    (G.history || []).forEach(h => h.awards.forEach(a => { if (keys.includes(a.k) && a.id) n[a.id] = (n[a.id] || 0) + 1; }));
+    return most(n);
+  };
+  const elf = tally(['helper', 'star']);
+  if (elf && elf[1] >= 2) list.push({ k: 'elf', id: elf[0], name: names[elf[0]], n: elf[1] });
+  const ghost = ghostBoard(G)[0];
+  if (ghost && ghost.pts > 0) list.push({ k: 'ghostgame', id: ghost.id, name: ghost.name, pts: ghost.pts });
+  const grinch = tally(['grinch']);
+  if (grinch && grinch[1] >= 2) list.push({ k: 'grinchyear', id: grinch[0], name: names[grinch[0]], n: grinch[1] });
+  const flip = most(G.changes || {});
+  if (flip && flip[1] >= 3) list.push({ k: 'indecisive', id: flip[0], name: names[flip[0]], n: flip[1] });
+  // Slow and Steady: of those who lasted longest (the winners, or whoever went out last), the slowest on average
+  const out = G.out || {};
+  let longest = (G.winnerIds || []).slice();
+  if (!longest.length) { const last = Math.max(-1, ...Object.values(out)); longest = Object.keys(out).filter(id => out[id] === last); }
+  const avg = id => (G.timeN || {})[id] ? G.timeSum[id] / G.timeN[id] : null;
+  const slow = longest.filter(id => has(id) && avg(id) != null).sort((a, b) => avg(b) - avg(a))[0];
+  if (slow && longest.length >= 2) list.push({ k: 'slow', id: slow, name: names[slow], ms: avg(slow) });
+  if (G.firstOut && has(G.firstOut.id)) list.push({ k: 'snowflake', ...G.firstOut, name: names[G.firstOut.id] });
   return list;
 }
 
+// A right answer is worth 500 to 1000 points: the faster it was locked in, the more.
 function speedPoints(ms, durationMs) {
   const f = Math.max(0, Math.min(1, ms / durationMs));
   return 500 + Math.round(500 * (1 - f));
@@ -92,16 +111,31 @@ const AWARDS = {
   shopper: { icon: '🛍️', title: 'Last-Minute Shopper', desc: 'Right, with the least time to spare' },
   flipper: { icon: '🔄', title: 'Indecisive Elf', desc: 'Changed their answer the most' },
   sleepy: { icon: '😴', title: 'Asleep by the Fire', desc: "Didn't answer in time" },
+  ghost: { icon: '👻', title: 'Ghost of the Round', desc: 'Fastest right answer from a ghost' },
+  miracle: { icon: '🎁', title: 'Christmas Miracle', desc: 'Switched from wrong to right just in time' },
+  soclose: { icon: '💔', title: 'So Close', desc: 'Had the right answer, then changed it' },
+  flock: { icon: '🐑', title: 'Follow the Flock', desc: 'The most popular wrong answer' },
+  photo: { icon: '📸', title: 'Photo Finish', desc: 'Right answers a split second apart' },
   // end of game
   top: { icon: '🏅', title: 'Top Scorer', desc: 'Most speed points' },
   elf: { icon: '🧝', title: 'Elf of the Year', desc: "Most Santa's Little Helper awards" },
+  ghostgame: { icon: '👻', title: 'Ghost of the Game', desc: 'Top of the Ghosts of Christmas Past' },
+  grinchyear: { icon: '💚', title: 'Grinch of the Year', desc: 'Most Grinch awards' },
+  indecisive: { icon: '🔄', title: 'Most Indecisive', desc: 'Most answer changes all game' },
+  slow: { icon: '🐢', title: 'Slow and Steady', desc: 'Lasted the longest, with the slowest answers' },
+  snowflake: { icon: '❄️', title: 'First Snowflake to Melt', desc: 'The first one out' },
 };
 
 // What the award was for, e.g. "2.4s" or "4 changes".
 function awardDetail(a) {
-  if (a.k === 'flipper') return `${a.n} changes`;
-  if (a.k === 'top') return `${fmtPts(a.pts)} points`;
-  if (a.k === 'elf') return `${a.n} times`;
+  if (a.k === 'flipper' || a.k === 'indecisive') return `${a.n} changes`;
+  if (a.k === 'top' || a.k === 'ghostgame') return `${fmtPts(a.pts)} points`;
+  if (a.k === 'elf' || a.k === 'grinchyear') return `${a.n} times`;
+  if (a.k === 'miracle' || a.k === 'soclose') return `${a.from} → ${a.to}`;
+  if (a.k === 'flock') return a.opt || '';
+  if (a.k === 'photo') return `${(a.gap / 1000).toFixed(2)}s apart`;
+  if (a.k === 'slow') return `${(a.ms / 1000).toFixed(1)}s average`;
+  if (a.k === 'snowflake') return `question ${a.q + 1}${a.ms != null ? ', ' + (a.ms / 1000).toFixed(1) + 's' : ''}`;
   if (a.k === 'sleepy') return a.more ? `and ${a.more} other${a.more === 1 ? '' : 's'}` : '';
   return a.ms != null ? (a.ms / 1000).toFixed(1) + 's' : '';
 }

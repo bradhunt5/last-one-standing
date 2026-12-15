@@ -179,6 +179,7 @@
         qIndex: -1, total: draftQs.length, duration, baseDuration: duration, question: null, correct: null, endsAt: 0,
         out: {}, kicked: {}, reprieve: false, stats: null,
         names: {}, scores: {}, roundPts: {}, roundMs: {}, awards: [], history: [],
+        changes: {}, timeSum: {}, timeN: {}, firstOut: null,
         playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
       };
       await store.createGame(c, g);
@@ -216,8 +217,8 @@
     players.forEach(p => {
       if (p.q !== G.qIndex || !p.answer) return;
       const r = track[p.id];
-      if (!r) track[p.id] = { a: p.answer, t: now, n: 0 };
-      else if (r.a !== p.answer) { r.a = p.answer; r.t = now; r.n++; }
+      if (!r) track[p.id] = { a: p.answer, t: now, n: 0, seen: [p.answer] };
+      else if (r.a !== p.answer) { r.a = p.answer; r.t = now; r.n++; r.seen.push(p.answer); }
     });
   }
 
@@ -346,13 +347,25 @@
       roundPts[p.id] = speedPoints(roundMs[p.id], durMs);
       scores[p.id] = (scores[p.id] || 0) + roundPts[p.id];
     });
-    const awards = roundAwards(alive, right, wrong, roundMs);
+    const awards = roundAwards(alive, right, wrong, roundMs, correct);
     const history = [...(G.history || []), { q: i, awards }];
-    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after, roundMs, roundPts, scores, awards, history });
+
+    // game-long tallies for the end-of-game awards
+    const changes = { ...(G.changes || {}) }, timeSum = { ...(G.timeSum || {}) }, timeN = { ...(G.timeN || {}) };
+    if (trackQ === i) Object.entries(track).forEach(([id, r]) => { if (r.n) changes[id] = (changes[id] || 0) + r.n; });
+    alive.forEach(p => { if (roundMs[p.id] != null) { timeSum[p.id] = (timeSum[p.id] || 0) + roundMs[p.id]; timeN[p.id] = (timeN[p.id] || 0) + 1; } });
+    let firstOut = G.firstOut || null;
+    if (!firstOut && wrong.length && alive.length > 1) {
+      const f = wrong.filter(p => roundMs[p.id] != null).sort((a, b) => roundMs[a.id] - roundMs[b.id])[0] || wrong[0];
+      firstOut = { id: f.id, q: i, ms: roundMs[f.id] != null ? roundMs[f.id] : null };
+    }
+    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after, roundMs, roundPts, scores, awards, history, changes, timeSum, timeN, firstOut });
   }
 
-  function roundAwards(alive, right, wrong, ms) {
+  // This round's awards, funniest first, at most six so they fit on the screen.
+  function roundAwards(alive, right, wrong, ms, correct) {
     if (alive.length < 2) return []; // a solo run has nobody to beat
+    const i = G.qIndex, tracked = trackQ === i;
     const pick = (k, p, extra) => ({ k, id: p.id, name: p.name, ...extra });
     const byTime = list => list.filter(p => ms[p.id] != null).sort((a, b) => ms[a.id] - ms[b.id]);
     const awards = [];
@@ -361,15 +374,42 @@
     else if (fast.length) awards.push(pick('helper', fast[0], { ms: ms[fast[0].id] }));
     const wrongFast = byTime(wrong);
     if (wrongFast.length) awards.push(pick('grinch', wrongFast[0], { ms: ms[wrongFast[0].id] }));
+    if (tracked) {
+      // So Close: had the right answer at some point, ended on a wrong one (the last to let it go)
+      const close = wrong.filter(p => track[p.id] && track[p.id].seen.includes(correct)).sort((a, b) => track[b.id].t - track[a.id].t)[0];
+      if (close) awards.push(pick('soclose', close, { from: correct, to: track[close.id].a }));
+      // Christmas Miracle: had a wrong answer, switched to the right one (the latest switch)
+      const saved = right.filter(p => track[p.id] && track[p.id].seen.some(a => a !== correct)).sort((a, b) => track[b.id].t - track[a.id].t)[0];
+      if (saved) { const s = track[saved.id].seen; awards.push(pick('miracle', saved, { from: s.filter(a => a !== correct).pop(), to: correct })); }
+    }
+    // Ghost of the Round: fastest right answer from someone already out
+    const ghosts = players.filter(p => G.out[p.id] != null && p.q === i && p.answer === correct && ms[p.id] != null)
+      .sort((a, b) => ms[a.id] - ms[b.id]);
+    if (ghosts.length) awards.push(pick('ghost', ghosts[0], { ms: ms[ghosts[0].id] }));
+    // Photo Finish: the two closest right answers, if within a tenth of a second
+    let photo = null;
+    for (let k = 1; k < fast.length; k++) {
+      const gap = ms[fast[k].id] - ms[fast[k - 1].id];
+      if (gap > 0 && gap <= 100 && (!photo || gap < photo.gap)) photo = { a: fast[k - 1], b: fast[k], gap };
+    }
+    if (photo) awards.push({ k: 'photo', id: photo.a.id, ids: [photo.a.id, photo.b.id], name: `${photo.a.name} & ${photo.b.name}`, gap: photo.gap });
     if (fast.length >= 2) { const s = fast[fast.length - 1]; awards.push(pick('shopper', s, { ms: ms[s.id] })); }
-    if (trackQ === G.qIndex) {
+    if (tracked) {
       let best = null;
       alive.forEach(p => { const r = track[p.id]; if (r && r.n >= 2 && (!best || r.n > track[best.id].n)) best = p; });
       if (best) awards.push(pick('flipper', best, { n: track[best.id].n }));
     }
+    // Follow the Flock: the most popular wrong answer, if at least two people picked it
+    const wc = {};
+    wrong.forEach(p => { if (p.q === i && p.answer) wc[p.answer] = (wc[p.answer] || 0) + 1; });
+    const flock = Object.entries(wc).sort((a, b) => b[1] - a[1])[0];
+    if (flock && flock[1] >= 2) {
+      const opt = gameQs[i].opts[LETTERS.indexOf(flock[0])] || '';
+      awards.push({ k: 'flock', id: null, name: `${flock[1]} people picked ${flock[0]}`, opt: opt.length > 40 ? opt.slice(0, 38) + '…' : opt });
+    }
     const asleep = wrong.filter(p => ms[p.id] == null);
     if (asleep.length) awards.push(pick('sleepy', asleep[0], { more: asleep.length - 1 }));
-    return awards;
+    return awards.slice(0, 6);
   }
 
 
@@ -426,11 +466,14 @@
     const q = gameQs[i];
     const windowMs = G.duration * 1000 * 0.85;
     players.filter(p => p.bot).forEach(p => { // bots that are out answer too, as ghosts
-      botTimers.push(setTimeout(() => {
-        if (!G || G.phase !== 'question' || G.qIndex !== i) return;
-        const ans = Math.random() < 0.8 ? q.ans : LETTERS.filter(l => l !== q.ans)[Math.floor(Math.random() * 3)];
-        store.updatePlayer(code, p.id, { q: i, answer: ans, at: Date.now() }).catch(() => {});
-      }, 600 + Math.random() * windowMs));
+      const ans = Math.random() < 0.8 ? q.ans : LETTERS.filter(l => l !== q.ans)[Math.floor(Math.random() * 3)];
+      const send = a => () => { if (G && G.phase === 'question' && G.qIndex === i) store.updatePlayer(code, p.id, { q: i, answer: a, at: Date.now() }).catch(() => {}); };
+      const t = 600 + Math.random() * windowMs;
+      // about one in six change their mind once, so rehearsals show the answer-changing awards
+      if (Math.random() < 0.17 && t > 1500) {
+        botTimers.push(setTimeout(send(LETTERS[Math.floor(Math.random() * 4)]), 300 + Math.random() * (t - 1200)));
+      }
+      botTimers.push(setTimeout(send(ans), t));
     });
   }
 

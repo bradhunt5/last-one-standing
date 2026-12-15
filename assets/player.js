@@ -356,7 +356,7 @@
       const myPts = (G.roundPts || {})[me], myMs = (G.roundMs || {})[me];
       const speed = myPts ? `<div class="p-speed">+${fmtPts(myPts)} points · answered in ${(myMs / 1000).toFixed(1)}s</div>`
         : myMs != null ? `<div class="p-speed muted">Answered in ${(myMs / 1000).toFixed(1)}s</div>` : '';
-      const mine2 = (G.awards || []).filter(a => a.id === me).map(a => {
+      const mine2 = (G.awards || []).filter(a => a.id === me || (a.ids || []).includes(me)).map(a => {
         const A = AWARDS[a.k] || {}, d = awardDetail(a);
         return `<div class="my-award"><span class="aw-icon">${A.icon}</span><div><div class="upper muted">Your award this round</div>
           <div class="aw-title">${esc(A.title)}</div><div class="muted">${esc(A.desc)}${d ? ' · ' + esc(d) : ''}</div></div></div>`;

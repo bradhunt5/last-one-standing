@@ -431,3 +431,19 @@ body.hurry::after {
 .sb-mid { text-align: left; }
 .sb-mid .awards.stack { margin-top: 0; }
 .sb-mid > .muted { margin: 4px 0 0; }
+/* up to six awards in one row at the reveal */
+.stage.revealed .awards { flex-wrap: nowrap; gap: 8px; width: 100%; }
+.stage.revealed .award { flex: 1 1 0; min-width: 0; max-width: 260px; gap: 8px; padding: 7px 10px 7px 8px; }
+.stage.revealed .aw-icon { font-size: 24px; }
+.stage.revealed .aw-title { font-size: 11px; }
+.stage.revealed .aw-name { font-size: 16px; max-width: 100%; }
+.stage.revealed .aw-detail { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-body { overflow: hidden; }
+/* between rounds: up to six awards, two to a row, so the middle panel stays level with the boards */
+.sb-mid .awards.stack { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sb-mid .awards.stack .award { min-width: 0; gap: 8px; padding: 8px 10px 8px 8px; }
+.sb-mid .awards.stack .aw-icon { font-size: 24px; }
+.sb-mid .awards.stack .aw-title { font-size: 11px; }
+.sb-mid .awards.stack .aw-name { font-size: 16px; max-width: 100%; }
+.sb-mid .awards.stack .aw-detail { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-mid .awards.stack .award:only-child { grid-column: 1 / -1; }
