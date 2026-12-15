@@ -687,7 +687,7 @@
     return `<div class="scoreboard">
       <div class="list-card ghosts"><h3>👻 Ghosts of Christmas Past <span class="muted">· ${ghosts.length}</span></h3>
         ${ghosts.length ? boardRows(ghosts, MAX) : '<p class="muted">Nobody is out yet. Players who go out keep answering here for points.</p>'}</div>
-      <div class="sb-mid">
+      <div class="list-card sb-mid">
         <h3>${prevQ >= 0 ? `🏆 Question ${prevQ + 1} awards` : '🏆 Awards'}</h3>
         ${last && last.awards.length ? awardsHtml(last.awards, 'stack') : `<p class="muted">${prevQ >= 0 ? 'No awards last round.' : 'Awards appear after each round.'}</p>`}
         ${gone.length ? `<div class="sb-naughty"><b>😈 Naughty List:</b> ${gone.slice(0, 12).map(p => esc(p.name)).join(', ')}${gone.length > 12 ? ` and ${gone.length - 12} more` : ''}</div>` : ''}

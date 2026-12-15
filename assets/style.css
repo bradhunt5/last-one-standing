@@ -427,3 +427,7 @@ body.hurry::after {
 .roster.nice .gboard { padding-bottom: 10px; }
 .roster.nice .pts { color: var(--accent); }
 @media (max-width: 1000px) { .scoreboard { grid-template-columns: 1fr; } }
+/* the awards sit in a panel like the two boards, so all three tops line up */
+.sb-mid { text-align: left; }
+.sb-mid .awards.stack { margin-top: 0; }
+.sb-mid > .muted { margin: 4px 0 0; }
