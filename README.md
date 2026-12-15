@@ -18,7 +18,10 @@ for the live part. Setup takes about 10 minutes, no card needed.
   When you're ready, press **Start the clock** (or Space) and the countdown begins.
 - Each question has a countdown (10 to 60 seconds, you choose, or set per question). Players can change their answer as often as they like until the clock runs out; their last answer counts.
 - The host presses **Reveal**: the right answer lights up, with how many people picked each option.
-- Everyone still in who got it wrong or didn't answer is out. Players who are out can still watch along on their phone.
+- Everyone still in who got it wrong or didn't answer is out, and goes on **Santa's Naughty List** for that round. Everyone still in is on **Santa's Nice List**.
+- Players who are out become **Ghosts of Christmas Past**: they keep answering, and right answers still earn points, but they can't get back in. Their score is the points from while they were in plus their ghost points. (This needs the latest `firestore.rules` published.)
+- **Speed points:** a right answer earns 500 to 1000 points, more the faster it was locked in. Times are measured on the host screen, so a phone's clock can't help or hurt.
+- **Round awards:** 🎅 Santa's Little Helper (fastest right answer; ⭐ Christmas Star if only one person got it), 💚 The Grinch (fastest wrong answer), 🛍️ Last-Minute Shopper (right, with the least time left), 🔄 Indecisive Elf (changed their answer the most, at least twice) and 😴 Asleep by the Fire (didn't answer). At the end: 🏅 Top Scorer and 🧝 Elf of the Year (most Santa's Little Helper awards).
 - Wrong (or no answer) means out, even if that is everyone left. If nobody still in gets a question right, they all go out and the game ends with no winner.
 - When only one player is left, they're the winner, but they keep playing to see how far they can go.
   Their run ends at their first wrong answer or after the last question. Either way they're the winner,

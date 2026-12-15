@@ -21,6 +21,8 @@
     // countdown sounds are off on phones unless the player turns them on (100 phones beeping in one room is a lot)
     try { Sfx.setEnabled(localStorage.getItem('lots-sfx-player') === 'on'); } catch (e) { Sfx.setEnabled(false); }
     app.addEventListener('click', onClick);
+    // remember whether the player folded the list away (details' toggle doesn't bubble, so listen while capturing)
+    app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('roster')) rosterOpen = e.target.open; }, true);
     app.addEventListener('submit', onSubmit);
     setInterval(tick, 100);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && code) wakeLock(); });
@@ -146,7 +148,7 @@
   async function answer(L) {
     if (!G || G.phase !== 'question') return;
     const i = G.qIndex;
-    if (((G.out || {})[me] != null) || remaining() <= 0) return;
+    if (remaining() <= 0) return; // players who are out can still answer, as ghosts, for points
     // players can change their mind until the clock runs out; the last answer counts
     const prev = answers[i];
     if (prev === L) return;
@@ -158,7 +160,8 @@
     } catch (e) {
       if (prev) answers[i] = prev; else delete answers[i];
       save();
-      toast(prev ? `Too late to change. Your answer stays as ${prev}.` : 'Too late, answers were already locked.', 'bad');
+      toast((G.out || {})[me] != null && !prev ? 'Ghost answers are not switched on for this game.'
+        : prev ? `Too late to change. Your answer stays as ${prev}.` : 'Too late, answers were already locked.', 'bad');
       render();
     }
   }
@@ -222,8 +225,36 @@
     const out = G && G.out && G.out[me] != null;
     let status = '';
     if (G && G.phase === 'over' && (G.winnerIds || []).includes(me)) status = '<span class="pill strong">👑 Winner</span>';
-    else if (G && G.phase !== 'lobby') status = out ? '<span class="pill out">Out</span>' : '<span class="pill live">Still in</span>';
-    return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<button class="pill sound-btn" data-act="sfx" aria-label="${Sfx.enabled ? 'Sound on' : 'Sound off'}">${Sfx.enabled ? '🔊' : '🔇'}</button><span class="pill">${esc(code)}</span></div></div>`;
+    else if (G && G.phase !== 'lobby') status = out ? '<span class="pill out" title="Out, but still answering for points">👻 Ghost</span>' : '<span class="pill live">Still in</span>';
+    // once the game is going, show the player's speed points where the room code was
+    const pts = G && G.phase !== 'lobby' ? `<span class="pill" title="Your speed points">⭐ ${fmtPts((G.scores || {})[me])}</span>` : `<span class="pill">${esc(code)}</span>`;
+    return `<div class="p-bar"><div class="p-name">${esc(name)}</div><div class="row0">${status}<button class="pill sound-btn" data-act="sfx" aria-label="${Sfx.enabled ? 'Sound on' : 'Sound off'}">${Sfx.enabled ? '🔊' : '🔇'}</button>${pts}</div></div>`;
+  }
+
+  // Santa's Nice List (everyone still in), the Naughty List (who went out this round, shown at the
+  // reveal) and the top Ghosts of Christmas Past (out, but still answering for points).
+  let rosterOpen = true;
+  function rosterHtml() {
+    const names = G.names || {}, out = G.out || {}, kicked = G.kicked || {};
+    const ids = Object.keys(names).filter(id => !kicked[id]);
+    if (!ids.length) return '';
+    const alive = ids.filter(id => out[id] == null);
+    const gone = G.phase === 'reveal' ? ids.filter(id => out[id] === G.qIndex) : [];
+    const chip = (id, cls) => `<span class="rchip${id === me ? ' me' : ''}${cls}">${esc(names[id])}</span>`;
+    let h = '';
+    if (gone.length) h += `<div class="roster naughty"><div class="r-head">😈 Santa's Naughty List · <b>${gone.length}</b> went out</div>
+      <div class="rchips">${gone.map(id => chip(id, ' gone')).join('')}</div></div>`;
+    h += `<details class="roster nice" ${rosterOpen ? 'open' : ''}><summary>😇 Santa's Nice List · <b>${alive.length}</b> still in</summary>
+      <div class="rchips">${alive.map(id => chip(id, '')).join('')}</div></details>`;
+    const ghosts = ghostBoard(G);
+    if (ghosts.length) {
+      const myRank = ghosts.findIndex(g => g.id === me);
+      const top = ghosts.slice(0, 5);
+      h += `<div class="roster ghosts"><div class="r-head">👻 Ghosts of Christmas Past</div><ol class="gboard">${top.map((g, k) =>
+        `<li class="${g.id === me ? 'me' : ''}"><span class="pl">${k + 1}</span><span class="nm">${esc(g.name)}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}
+        ${myRank >= 5 ? `<li class="me"><span class="pl">${myRank + 1}</span><span class="nm">${esc(name)}</span><span class="pts">${fmtPts(ghosts[myRank].pts)}</span></li>` : ''}</ol></div>`;
+    }
+    return h;
   }
 
   function optionsHtml(cls, interactive, mine, correct) {
@@ -266,16 +297,17 @@
         <div class="upper muted">Question ${i + 1} of ${G.total}</div>
         <div class="p-label-hero">${esc(G.question.label || 'Q' + (i + 1))}</div>
         ${G.question.label ? '<div class="upper muted">question</div>' : ''}
-        ${isOut ? '<div class="banner out" style="width:100%">You\'re out. Play along for fun!</div>'
+        ${isOut ? '<div class="banner ghost" style="width:100%">👻 You\'re a Ghost of Christmas Past. Keep answering to earn points!</div>'
           : `<div class="banner" style="width:100%">📣 Listen carefully. The question appears when the clock starts<span class="dots"></span></div>`}
       </div>`;
     } else if (G.phase === 'question' || G.phase === 'locked') {
       const rem = remaining();
       const open = G.phase === 'question' && rem > 0;
-      const interactive = open && !isOut;
-      const cls = isOut ? 'spectate' : G.phase === 'reading' ? 'waiting' : !interactive ? 'locked' : mine ? 'picked' : '';
+      const interactive = open;
+      const cls = (isOut ? 'ghost ' : '') + (!interactive ? 'locked' : mine ? 'picked' : '');
       let banner = '';
-      if (isOut) banner = '<div class="banner out">You\'re out. Play along for fun!</div>';
+      if (isOut && open) banner = `<div class="banner ghost">👻 ${mine ? `Ghost answer: <b>${mine}</b>. You can still change it.` : 'You\'re a ghost: answer for points, quickly!'}</div>`;
+      else if (isOut) banner = `<div class="banner ghost">👻 ${mine ? `Ghost answer locked: <b>${mine}</b>` : 'No ghost answer this time.'}</div>`;
       else if (G.phase === 'reading') banner = '<div class="banner">📣 Listen carefully. The clock starts when the host is ready<span class="dots"></span></div>';
       else if (mine && open) banner = `<div class="banner">You picked <b>${mine}</b>. Tap a different answer to change it before the time runs out.</div>`;
       else if (mine) banner = `<div class="banner">Answers locked. You said <b>${mine}</b>. Fingers crossed 🤞</div>`;
@@ -320,14 +352,26 @@
             st.after === 1 ? (toGo ? `You're the last one standing! Keep going: ${toGo} question${toGo === 1 ? '' : 's'} left.` : 'You\'re the last one standing!')
               : 'You\'re through to the next question.'}</p>`;
         }
+      } else if ((G.roundPts || {})[me]) {
+        head = `<div class="big-emoji">👻</div><div class="verdict good" style="font-size:30px">Ghostly good!</div><p>You said <b>${mine}</b>, which was right. Ghost points for you.</p>`;
       } else {
-        head = `<div class="verdict" style="font-size:30px">The answer was ${G.correct}</div><p class="muted">You're out, but keep playing along.</p>`;
+        head = `<div class="big-emoji">👻</div><div class="verdict" style="font-size:30px">The answer was ${G.correct}</div>
+          <p class="muted">${mine ? `You said <b>${mine}</b>. ` : ''}Keep answering as a ghost to climb the Ghosts of Christmas Past.</p>`;
       }
       const pct = st.before ? Math.round(st.right / st.before * 100) : 0;
-      body = `<div style="text-align:center;margin-bottom:16px">${head}</div>
+      const myPts = (G.roundPts || {})[me], myMs = (G.roundMs || {})[me];
+      const speed = myPts ? `<div class="p-speed">+${fmtPts(myPts)} points · answered in ${(myMs / 1000).toFixed(1)}s</div>`
+        : myMs != null ? `<div class="p-speed muted">Answered in ${(myMs / 1000).toFixed(1)}s</div>` : '';
+      const mine2 = (G.awards || []).filter(a => a.id === me).map(a => {
+        const A = AWARDS[a.k] || {}, d = awardDetail(a);
+        return `<div class="my-award"><span class="aw-icon">${A.icon}</span><div><div class="upper muted">Your award this round</div>
+          <div class="aw-title">${esc(A.title)}</div><div class="muted">${esc(A.desc)}${d ? ' · ' + esc(d) : ''}</div></div></div>`;
+      }).join('');
+      body = `<div style="text-align:center;margin-bottom:16px">${head}${speed}</div>${mine2}
         ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question" onerror="this.outerHTML='<div class=&quot;banner&quot;>🖼 The picture did not load. Look at the big screen.</div>'">` : ''}
         ${optionsHtml('reveal', false, mine, G.correct)}
-        <div class="banner">${pct}% got it right · ${st.after} still in</div>`;
+        <div class="banner">${pct}% got it right · ${st.after} still in</div>
+        ${(G.awards || []).length ? `<div class="upper muted" style="margin:18px 0 8px;text-align:center">This round's awards</div>${awardsHtml(G.awards, 'p-awards')}` : ''}`;
     } else if (G.phase === 'over') {
       const won = (G.winnerIds || []).includes(me);
       const names = G.winners || [];
@@ -336,7 +380,9 @@
         body = `<div class="p-center"><div class="big-emoji">👑</div>
           <div class="verdict good">${names.length > 1 ? 'Joint winner!' : 'You win!'}</div>
           <p>${names.length > 1 ? `You share the crown with ${names.length - 1} other${names.length > 2 ? 's' : ''}.` : 'The last one standing. Take a bow.'}</p>
-          <p class="muted">${runText(G, out)}</p></div>`;
+          <p class="muted">${runText(G, out)}</p>
+          <p class="p-speed">⭐ ${fmtPts((G.scores || {})[me])} speed points</p>
+          ${awardsHtml(finalAwards(G), 'p-awards')}</div>`;
       } else {
         const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
         body = names.length ? `<div class="p-center"><div class="big-emoji">🎁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
@@ -349,10 +395,15 @@
             if (!names.length && out[me] === G.qIndex) return '<p class="verdict" style="font-size:26px;margin-top:6px">You lasted as long as anyone!</p>';
             const fp = finishingPlace(G, me); return fp ?`<p class="verdict" style="font-size:26px;margin-top:6px">You finished ${fp.tied ? 'joint ' : ''}${ordinal(fp.place)}${G.playerCount ? ` of ${G.playerCount}` : ''}</p>` : ''; })()}
           ${isOut ? `<p class="muted">You went out on question ${out[me] + 1}. Thanks for playing!</p>` : ''}
+          <p class="p-speed">⭐ ${fmtPts((G.scores || {})[me])} speed points</p>
+          ${(() => { const gb = ghostBoard(G), k = gb.findIndex(g => g.id === me);
+            return k >= 0 ? `<p class="muted">👻 ${ordinal(k + 1)} of ${gb.length} on the Ghosts of Christmas Past</p>` : ''; })()}
+          ${awardsHtml(finalAwards(G), 'p-awards')}
           <button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
       }
     }
-    app.innerHTML = `<div class="wrap">${topBar()}${body}</div>`;
+    const roster = G.phase !== 'lobby' && G.phase !== 'over' ? rosterHtml() : '';
+    app.innerHTML = `<div class="wrap">${topBar()}${body}${roster}</div>`;
   }
 
   boot();

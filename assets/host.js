@@ -13,6 +13,9 @@
   let duration = 20;
   let code = null, G = null, players = [];
   let unsubPlayers = null, botTimers = [], countTimer = null, autoLockTimer = null, renderTimer = null, busy = false;
+  // When this screen saw each player's answer arrive (and how often they changed it), for speed
+  // points and awards. Timed on this one clock, so a phone with its clock set wrong can't gain.
+  let track = {}, trackQ = -1;
 
   // ---------- persistence (so a refresh doesn't lose the game) ----------
   function saveLocal() {
@@ -175,6 +178,7 @@
         hostUid: store.uid, phase: 'lobby', createdAt: Date.now(), appVersion: APP_VERSION,
         qIndex: -1, total: draftQs.length, duration, baseDuration: duration, question: null, correct: null, endsAt: 0,
         out: {}, kicked: {}, reprieve: false, stats: null,
+        names: {}, scores: {}, roundPts: {}, roundMs: {}, awards: [], history: [],
         playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
       };
       await store.createGame(c, g);
@@ -201,8 +205,20 @@
     unsubPlayers = store.watchPlayers(code, list => {
       const kicked = (G && G.kicked) || {};
       players = list.filter(p => !kicked[p.id]).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      trackAnswers();
       onPlayers();
     }, e => toast(friendlyError(e), 'bad'));
+  }
+
+  function trackAnswers() {
+    if (!G || G.phase !== 'question' || trackQ !== G.qIndex) return;
+    const now = Date.now();
+    players.forEach(p => {
+      if (p.q !== G.qIndex || !p.answer) return;
+      const r = track[p.id];
+      if (!r) track[p.id] = { a: p.answer, t: now, n: 0 };
+      else if (r.a !== p.answer) { r.a = p.answer; r.t = now; r.n++; }
+    });
   }
 
   function onPlayers() {
@@ -268,12 +284,16 @@
       duration: q.secs || G.baseDuration || G.duration,
       correct: null, reprieve: false, stats: null, endsAt: 0, appVersion: APP_VERSION,
       aliveCount: alive.length, playerCount: players.length,
+      // everyone's name, so phones can show who is still in (players can't list each other)
+      names: Object.fromEntries(players.map(p => [p.id, p.name])),
+      roundPts: {}, roundMs: {}, awards: [],
     });
   }
 
   function startClock() {
     if (!G || G.phase !== 'reading') return;
     const q = gameQs[G.qIndex];
+    track = {}; trackQ = G.qIndex;
     patch({
       phase: 'question', endsAt: Date.now() + G.duration * 1000,
       question: { text: q.q, options: q.opts, label: q.label || '', image: imageUrl(q.image) },
@@ -305,8 +325,53 @@
     const reprieve = false;
     wrong.forEach(p => { out[p.id] = i; });
     const stats = { counts, answered, right: right.length, wrong: wrong.length, before: alive.length, after: right.length };
-    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after });
+
+    // speed: how long after the clock started each final answer arrived
+    const durMs = G.duration * 1000, start = G.endsAt - durMs;
+    const roundMs = {}, roundPts = {}, scores = { ...(G.scores || {}) };
+    alive.forEach(p => {
+      if (p.q !== i || !p.answer) return;
+      const r = trackQ === i && track[p.id];
+      roundMs[p.id] = Math.max(0, Math.min(durMs, r ? r.t - start : (p.at || 0) - start));
+    });
+    right.forEach(p => {
+      roundPts[p.id] = speedPoints(roundMs[p.id] != null ? roundMs[p.id] : durMs, durMs);
+      scores[p.id] = (scores[p.id] || 0) + roundPts[p.id];
+    });
+    // Ghosts of Christmas Past: players already out still score for right answers, but stay out
+    players.filter(p => G.out[p.id] != null && p.q === i && p.answer).forEach(p => {
+      const r = trackQ === i && track[p.id];
+      roundMs[p.id] = Math.max(0, Math.min(durMs, r ? r.t - start : (p.at || 0) - start));
+      if (p.answer !== correct) return;
+      roundPts[p.id] = speedPoints(roundMs[p.id], durMs);
+      scores[p.id] = (scores[p.id] || 0) + roundPts[p.id];
+    });
+    const awards = roundAwards(alive, right, wrong, roundMs);
+    const history = [...(G.history || []), { q: i, awards }];
+    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after, roundMs, roundPts, scores, awards, history });
   }
+
+  function roundAwards(alive, right, wrong, ms) {
+    if (alive.length < 2) return []; // a solo run has nobody to beat
+    const pick = (k, p, extra) => ({ k, id: p.id, name: p.name, ...extra });
+    const byTime = list => list.filter(p => ms[p.id] != null).sort((a, b) => ms[a.id] - ms[b.id]);
+    const awards = [];
+    const fast = byTime(right);
+    if (right.length === 1) awards.push(pick('star', right[0], { ms: ms[right[0].id] }));
+    else if (fast.length) awards.push(pick('helper', fast[0], { ms: ms[fast[0].id] }));
+    const wrongFast = byTime(wrong);
+    if (wrongFast.length) awards.push(pick('grinch', wrongFast[0], { ms: ms[wrongFast[0].id] }));
+    if (fast.length >= 2) { const s = fast[fast.length - 1]; awards.push(pick('shopper', s, { ms: ms[s.id] })); }
+    if (trackQ === G.qIndex) {
+      let best = null;
+      alive.forEach(p => { const r = track[p.id]; if (r && r.n >= 2 && (!best || r.n > track[best.id].n)) best = p; });
+      if (best) awards.push(pick('flipper', best, { n: track[best.id].n }));
+    }
+    const asleep = wrong.filter(p => ms[p.id] == null);
+    if (asleep.length) awards.push(pick('sleepy', asleep[0], { more: asleep.length - 1 }));
+    return awards;
+  }
+
 
   function next() {
     const alive = alivePlayers();
@@ -360,7 +425,7 @@
   function runBots(i) {
     const q = gameQs[i];
     const windowMs = G.duration * 1000 * 0.85;
-    alivePlayers().filter(p => p.bot).forEach(p => {
+    players.filter(p => p.bot).forEach(p => { // bots that are out answer too, as ghosts
       botTimers.push(setTimeout(() => {
         if (!G || G.phase !== 'question' || G.qIndex !== i) return;
         const ans = Math.random() < 0.8 ? q.ans : LETTERS.filter(l => l !== q.ans)[Math.floor(Math.random() * 3)];
@@ -524,7 +589,7 @@
       } else {
         status = `<div><div class="result"><b>${pct}%</b> got it right · <b class="bad">${st.wrong}</b> knocked out · <b class="good">${st.after}</b> still in</div>
            ${survivor && !lastQ ? `<div class="knocked">🔥 <b>${esc(survivor.name)}</b> is the last one standing, and plays on to the final question</div>` : ''}
-           ${goneNow.length ? `<div class="knocked">Out: ${goneNow.slice(0, 40).map(esc).join(', ')}${goneNow.length > 40 ? ` and ${goneNow.length - 40} more` : ''}</div>` : ''}</div>`;
+           </div>`;
       }
       const label = (st.after === 0 && st.before > 1) ? 'See the result'
         : (st.after === 0 || lastQ) ? (st.after > 1 ? 'See the winners 👑' : 'Crown the winner 👑') : 'Next question →';
@@ -543,7 +608,7 @@
             <button class="btn btn-ghost btn-sm" data-act="end">End game</button>
           </div>
         </header>
-        <main class="stage">
+        <main class="stage${rev ? ' revealed' : ''}">
           ${G.phase === 'reading' ? `
           <div class="upper muted" style="font-size:20px;margin-bottom:10px">Question ${i + 1} of ${G.total}</div>
           <div class="label-hero">${esc(q.label || 'Q' + (i + 1))}</div>
@@ -551,7 +616,9 @@
           ${q.label ? `<div class="label-badge">${esc(q.label)}</div>` : ''}
           <h1 class="question">${esc(q.text)}</h1>
           ${q.image ? `<img class="q-img" src="${esc(q.image)}" alt="Picture for this question">` : ''}
-          <div class="opt-grid">${opts}</div>`}
+          <div class="opt-grid">${opts}</div>
+          ${rev ? awardsHtml(G.awards) + naughtyHtml() : ''}`}
+          ${G.phase === 'reading' ? listsHtml() : ''}
         </main>
         <footer class="host-foot">
           <div class="status">${status}</div>
@@ -564,10 +631,12 @@
     const out = G.out || {};
     const winIds = new Set(G.winnerIds || []);
     const names = G.winners || [];
+    const scores = G.scores || {};
     const sorted = players.slice().sort((a, b) => {
       const wa = winIds.has(a.id), wb = winIds.has(b.id);
       if (wa !== wb) return wa ? -1 : 1;
-      return (out[b.id] == null ? -1 : out[b.id]) - (out[a.id] == null ? -1 : out[a.id]);
+      return (out[b.id] == null ? -1 : out[b.id]) - (out[a.id] == null ? -1 : out[a.id])
+        || (scores[b.id] || 0) - (scores[a.id] || 0);
     });
     let title;
     if (!names.length) title = 'No winner this time!';
@@ -579,21 +648,52 @@
         <div class="upper muted">${!names.length ? 'Nobody made it to the end' : names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
         <h1 class="winner-name" style="margin-bottom:8px">${title}</h1>
         <p class="result" style="margin:0 0 26px">${names.length ? runText(G, out) : `Everyone left went out on question ${G.qIndex + 1} of ${G.total}`}</p>
+        ${awardsHtml(finalAwards(G), 'final')}
         <div class="over-grid">
           <div class="card standings">
-            <h3>Leaderboard</h3>
+            <h3>Leaderboard <span class="muted" style="font-size:13px;font-weight:600">· speed points on the right</span></h3>
             <ol>${sorted.map(p => {
               const fp = finishingPlace(G, p.id);
               const place = fp ? (fp.tied ? '=' : '') + fp.place : '';
               const how = winIds.has(p.id) ? '🏆 Winner' + (out[p.id] != null ? ' · out on Q' + (out[p.id] + 1) : '')
                 : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) + (qLabel(out[p.id]) ? ' (' + esc(qLabel(out[p.id])) + ')' : '') : '');
-              return `<li><span class="pl">${place}</span><span class="nm">${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${how}</span></li>`;
+              return `<li><span class="pl">${place}</span><span class="nm">${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${how}</span><span class="pts">${fmtPts(scores[p.id])}</span></li>`;
             }).join('')}</ol>
           </div>
+          ${ghostsCard()}
           ${dropOffHtml(out)}
         </div>
         <div class="row" style="justify-content:center;margin-top:20px"><button class="btn btn-ghost" data-act="new">Set up a new game</button></div>
       </div>`;
+  }
+
+  // After each round: everyone who went out on it.
+  function naughtyHtml() {
+    const gone = players.filter(p => G.out[p.id] === G.qIndex);
+    if (!gone.length) return '';
+    const shown = gone.slice(0, 60);
+    return `<div class="list-card naughty"><h3>😈 Santa's Naughty List <span class="muted">· ${gone.length} went out this round</span></h3>
+      <div class="lchips">${shown.map(p => `<span class="lchip">${esc(p.name)}</span>`).join('')}${gone.length > shown.length ? `<span class="muted">and ${gone.length - shown.length} more</span>` : ''}</div></div>`;
+  }
+
+  // Before each question: everyone still in, and the best of the ghosts.
+  function listsHtml() {
+    const nice = alivePlayers(), ghosts = ghostBoard(G).slice(0, 5);
+    const shown = nice.slice(0, 80);
+    return `<div class="lists">
+      <div class="list-card nice"><h3>😇 Santa's Nice List <span class="muted">· ${nice.length} still in</span></h3>
+        <div class="lchips">${shown.map(p => `<span class="lchip">${esc(p.name)}</span>`).join('')}${nice.length > shown.length ? `<span class="muted">and ${nice.length - shown.length} more</span>` : ''}</div></div>
+      ${ghosts.length ? `<div class="list-card ghosts"><h3>👻 Ghosts of Christmas Past</h3><ol class="gboard">${ghosts.map(g =>
+        `<li><span class="nm">${esc(g.name)}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}</ol>
+        <p class="muted" style="margin:6px 0 0;font-size:13px">Out, but still answering for points</p></div>` : ''}
+    </div>`;
+  }
+
+  function ghostsCard() {
+    const ghosts = ghostBoard(G);
+    if (!ghosts.length) return '';
+    return `<div class="card standings ghosts-final"><h3>👻 Ghosts of Christmas Past <span class="muted" style="font-size:13px;font-weight:600">· points while in, plus points as a ghost</span></h3>
+      <ol>${ghosts.map((g, k) => `<li><span class="pl">${k + 1}</span><span class="nm">${esc(g.name)}</span><span class="muted">Out on Q${g.outQ + 1}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}</ol></div>`;
   }
 
   const qLabel = i => (gameQs[i] && gameQs[i].label) || '';

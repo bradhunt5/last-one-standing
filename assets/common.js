@@ -65,6 +65,69 @@ function finishingPlace(G, id) {
   return { place: better + 1, tied: tied > 1 };
 }
 
+// ---- Speed points and round awards ------------------------------------------
+
+// A right answer is worth 500 to 1000 points: the faster it was locked in, the more.
+// The end-of-game awards: top scorer, and whoever was Santa's Little Helper most often.
+function finalAwards(G) {
+  const names = G.names || {}, scores = G.scores || {}, list = [];
+  const top = Object.entries(scores).filter(([id]) => names[id]).sort((a, b) => b[1] - a[1])[0];
+  if (top) list.push({ k: 'top', id: top[0], name: names[top[0]], pts: top[1] });
+  const n = {};
+  (G.history || []).forEach(h => h.awards.forEach(a => { if (a.k === 'helper' || a.k === 'star') n[a.id] = (n[a.id] || 0) + 1; }));
+  const elf = Object.entries(n).sort((a, b) => b[1] - a[1])[0];
+  if (elf && elf[1] >= 2 && names[elf[0]]) list.push({ k: 'elf', id: elf[0], name: names[elf[0]], n: elf[1] });
+  return list;
+}
+
+function speedPoints(ms, durationMs) {
+  const f = Math.max(0, Math.min(1, ms / durationMs));
+  return 500 + Math.round(500 * (1 - f));
+}
+
+const AWARDS = {
+  star: { icon: '⭐', title: 'Christmas Star', desc: 'The only one to get it right' },
+  helper: { icon: '🎅', title: "Santa's Little Helper", desc: 'Fastest right answer' },
+  grinch: { icon: '💚', title: 'The Grinch', desc: 'Fastest wrong answer' },
+  shopper: { icon: '🛍️', title: 'Last-Minute Shopper', desc: 'Right, with the least time to spare' },
+  flipper: { icon: '🔄', title: 'Indecisive Elf', desc: 'Changed their answer the most' },
+  sleepy: { icon: '😴', title: 'Asleep by the Fire', desc: "Didn't answer in time" },
+  // end of game
+  top: { icon: '🏅', title: 'Top Scorer', desc: 'Most speed points' },
+  elf: { icon: '🧝', title: 'Elf of the Year', desc: "Most Santa's Little Helper awards" },
+};
+
+// What the award was for, e.g. "2.4s" or "4 changes".
+function awardDetail(a) {
+  if (a.k === 'flipper') return `${a.n} changes`;
+  if (a.k === 'top') return `${fmtPts(a.pts)} points`;
+  if (a.k === 'elf') return `${a.n} times`;
+  if (a.k === 'sleepy') return a.more ? `and ${a.more} other${a.more === 1 ? '' : 's'}` : '';
+  return a.ms != null ? (a.ms / 1000).toFixed(1) + 's' : '';
+}
+
+// Ghosts of Christmas Past: players who are out but play on for points, best first.
+function ghostBoard(G) {
+  const names = G.names || {}, out = G.out || {}, scores = G.scores || {}, kicked = G.kicked || {};
+  const win = new Set(G.winnerIds || []);
+  return Object.keys(out).filter(id => names[id] && !kicked[id] && !win.has(id))
+    .map(id => ({ id, name: names[id], pts: scores[id] || 0, outQ: out[id] }))
+    .sort((a, b) => b.pts - a.pts || b.outQ - a.outQ);
+}
+
+// Award cards, for the big screen, phones and the presenter view.
+function awardsHtml(list, cls) {
+  if (!list || !list.length) return '';
+  return `<div class="awards ${cls || ''}">${list.map(a => {
+    const A = AWARDS[a.k] || {};
+    const d = awardDetail(a);
+    return `<div class="award award-${a.k}"><span class="aw-icon">${A.icon}</span><span class="aw-body">
+      <span class="aw-title">${esc(A.title)}</span><b class="aw-name">${esc(a.name)}</b>${d ? `<span class="aw-detail">${esc(d)}</span>` : ''}</span></div>`;
+  }).join('')}</div>`;
+}
+
+const fmtPts = n => Math.round(n || 0).toLocaleString('en-GB');
+
 function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]);

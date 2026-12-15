@@ -6,7 +6,8 @@ rules_version = '2';
 // - Only the host who created a game can change it (phase, question, who's out).
 // - Players can join only while the game is in the lobby.
 // - A player can only write their own answer (and change it) while that
-//   question is open, and only if they're still in.
+//   question is open. Players who are out can still answer: they play on
+//   as Ghosts of Christmas Past for points, but can't get back in.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -46,8 +47,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['q', 'answer', 'at'])
           && game(code).phase == 'question'
           && request.resource.data.q == game(code).qIndex
-          && request.resource.data.answer in ['A', 'B', 'C', 'D']
-          && !(pid in game(code).out);
+          && request.resource.data.answer in ['A', 'B', 'C', 'D'];
       }
     }
   }

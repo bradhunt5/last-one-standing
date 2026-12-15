@@ -61,6 +61,7 @@
         </header>
         <div class="pv-status"><b>${status}</b> <span class="muted">${hint}</span></div>
         ${body}
+        ${G.phase === 'reveal' ? awardsHtml(G.awards, 'pv-awards') : ''}
         <footer class="pv-foot">
           ${S.primary ? `<button class="btn btn-primary btn-xl btn-block" id="act">${esc(S.primary.label)}</button>
             <p class="muted" style="text-align:center;margin-top:8px;font-size:13px">Space bar works here too</p>` : ''}

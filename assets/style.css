@@ -294,7 +294,7 @@ body.hurry::after {
 .sound-big { margin-top: 10px; }
 
 /* end screen: leaderboard + drop-off side by side */
-.over-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; max-width: 1200px; text-align: left; }
+.over-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; width: 100%; max-width: 1500px; text-align: left; }
 .over-grid .card + .card { margin-top: 0; }
 .over-grid .standings ol { columns: auto; column-count: auto; max-height: 44vh; overflow-x: hidden; overflow-y: auto; }
 .standings li .pl { flex: none; width: 2.6em; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -338,3 +338,71 @@ body.hurry::after {
 .pv-tick { margin-left: auto; color: var(--good); font-size: 15px; white-space: nowrap; }
 .pv-foot { margin-top: 22px; }
 @media (max-width: 640px) { .pv-opts { grid-template-columns: 1fr; } }
+
+/* ---- awards, speed points and the still-in list ---- */
+.awards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 22px auto 0; max-width: 1200px; }
+.award { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 10px 18px 10px 12px; text-align: left; animation: pop .35s ease-out both; }
+.award:nth-child(2) { animation-delay: .15s; } .award:nth-child(3) { animation-delay: .3s; } .award:nth-child(4) { animation-delay: .45s; } .award:nth-child(5) { animation-delay: .6s; }
+.aw-icon { font-size: 34px; line-height: 1; }
+.aw-body { display: flex; flex-direction: column; min-width: 0; }
+.aw-title { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 800; }
+.aw-name { font-size: 20px; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-detail { font-size: 14px; color: var(--muted); font-weight: 600; }
+.award-helper, .award-star, .award-top { border-color: rgba(255, 211, 77, .6); background: rgba(255, 211, 77, .1); }
+.award-grinch { border-color: rgba(47, 212, 122, .55); background: rgba(47, 212, 122, .1); }
+.awards.final { margin: 0 auto 22px; }
+.awards.final .award { padding: 14px 22px 14px 16px; }
+.awards.final .aw-icon { font-size: 44px; }
+.p-awards { gap: 8px; margin-top: 6px; }
+.p-awards .award { width: 100%; padding: 8px 14px 8px 10px; }
+.p-awards .aw-icon { font-size: 26px; }
+.p-awards .aw-name { font-size: 17px; }
+.pv-awards { justify-content: flex-start; margin: 16px 0 0; }
+.p-speed { font-weight: 800; font-size: 18px; color: var(--accent); margin-top: 8px; }
+.my-award { display: flex; align-items: center; gap: 14px; text-align: left; border: 2px solid var(--accent); background: rgba(255, 211, 77, .12); border-radius: 16px; padding: 12px 16px; margin: 0 0 16px; animation: pop .4s ease-out; }
+.my-award .aw-icon { font-size: 44px; }
+.my-award .aw-title { font-size: 20px; text-transform: none; letter-spacing: 0; }
+.standings li .pts { flex: none; min-width: 4.2em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.roster { margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; }
+.roster summary { cursor: pointer; font-weight: 700; padding: 10px 0; list-style-position: inside; }
+.rchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 12px; }
+.rchip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 14px; font-weight: 600; }
+.rchip.me { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.rchip.gone { text-decoration: line-through; color: #ff9aa4; border-color: rgba(255, 77, 94, .5); background: rgba(255, 77, 94, .12); }
+
+/* ---- Nice List, Naughty List, Ghosts of Christmas Past ---- */
+.lists { display: flex; gap: 18px; justify-content: center; align-items: flex-start; flex-wrap: wrap; margin-top: 26px; width: 100%; max-width: 1300px; }
+.list-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px 16px; text-align: left; }
+.list-card h3 { margin: 0 0 10px; font-size: 20px; }
+.list-card.nice { flex: 3 1 520px; }
+.list-card.ghosts { flex: 1 1 260px; border-color: rgba(190, 200, 255, .35); }
+.list-card.naughty { margin: 18px auto 0; max-width: 1200px; border-color: rgba(255, 77, 94, .5); background: rgba(255, 77, 94, .08); }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 26vh; overflow: auto; }
+.lchip { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 15px; }
+.naughty .lchip { border-color: rgba(255, 77, 94, .5); color: #ffb3ba; }
+.gboard { margin: 0; padding: 0; list-style: none; }
+.gboard li { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.gboard li:last-child { border-bottom: 0; }
+.gboard .pl { width: 1.6em; color: var(--muted); font-weight: 800; }
+.gboard .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.gboard .pts { font-weight: 800; color: #c9d1ff; font-variant-numeric: tabular-nums; }
+.gboard li.me { color: var(--accent); }
+.ghosts-final .pts { color: #c9d1ff; }
+.roster.naughty, .roster.ghosts { padding: 10px 14px; }
+.roster.naughty { border-color: rgba(255, 77, 94, .5); background: rgba(255, 77, 94, .08); }
+.roster.ghosts { border-color: rgba(190, 200, 255, .35); }
+.r-head { font-weight: 700; margin-bottom: 8px; }
+.roster + .roster { margin-top: 12px; }
+.banner.ghost { background: rgba(190, 200, 255, .12); border: 1px solid rgba(190, 200, 255, .35); color: #dfe4ff; }
+.p-opts.ghost .p-opt { filter: saturate(.55); }
+/* the reveal carries awards and the Naughty List too, so tighten it to fit one screen */
+.stage.revealed { padding: 8px 0; }
+.stage.revealed .question { font-size: clamp(24px, 3vw, 44px); margin-bottom: 14px; }
+.stage.revealed .q-img { max-height: 16vh; margin: 0 auto 14px; }
+.stage.revealed .opt { padding-top: 12px; padding-bottom: 12px; }
+.stage.revealed .opt-grid { gap: 10px; }
+.stage.revealed .awards { margin-top: 14px; }
+.stage.revealed .list-card.naughty { margin-top: 12px; padding: 10px 16px 12px; }
+.stage.revealed .list-card h3 { font-size: 17px; margin-bottom: 8px; }
+.stage.revealed .lchips { max-height: 12vh; }
+.over-grid .standings ol { max-height: 38vh; }
