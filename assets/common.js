@@ -173,12 +173,14 @@ function boardRows(list, max, me) {
 }
 
 // Award cards, for the big screen, phones and the presenter view.
-function awardsHtml(list, cls) {
+// `me` (a player id) outlines that player's own awards.
+function awardsHtml(list, cls, me) {
   if (!list || !list.length) return '';
   return `<div class="awards ${cls || ''}">${list.map(a => {
     const A = AWARDS[a.k] || {};
     const d = awardDetail(a);
-    return `<div class="award award-${a.k}"><span class="aw-icon">${A.icon}</span><span class="aw-body">
+    const mine = me && (a.id === me || (a.ids || []).includes(me));
+    return `<div class="award award-${a.k}${mine ? ' mine' : ''}"><span class="aw-icon">${A.icon}</span><span class="aw-body">
       <span class="aw-title">${esc(A.title)}</span><b class="aw-name">${esc(a.name)}</b>${d ? `<span class="aw-detail">${esc(d)}</span>` : ''}</span></div>`;
   }).join('')}</div>`;
 }

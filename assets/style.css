@@ -465,3 +465,5 @@ html { scrollbar-color: rgba(255, 211, 77, .45) #0b2016; }
 .over-grid .standings ol, .over-grid .drop-list { max-height: 34vh; }
 .over .awards.final { margin-bottom: 14px; }
 .over-grid .standings ol, .over-grid .drop-list { max-height: 32vh; }
+.award.mine { border: 2px solid var(--accent); box-shadow: 0 0 18px rgba(255, 211, 77, .25); }
+.p-center.reading { min-height: 46vh; padding-top: 10px; }

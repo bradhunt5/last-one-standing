@@ -287,13 +287,16 @@
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
     } else if (G.phase === 'reading') {
-      body = `<div class="p-center">
+      body = `<div class="p-center reading">
         <div class="upper muted">Question ${i + 1} of ${G.total}</div>
         <div class="p-label-hero">${esc(G.question.label || 'Q' + (i + 1))}</div>
         ${G.question.label ? '<div class="upper muted">question</div>' : ''}
         ${isOut ? '<div class="banner ghost" style="width:100%">👻 You\'re a Ghost of Christmas Past. Keep answering to earn points!</div>'
           : `<div class="banner" style="width:100%">📣 Listen carefully. The question appears when the clock starts<span class="dots"></span></div>`}
       </div>`;
+      // a look back at the last round's awards while the host reads the next question
+      const last = (G.history || []).find(h => h.q === i - 1);
+      if (last && last.awards.length) body += `<div class="upper muted" style="text-align:center;margin:22px 0 8px">🏆 Question ${i} awards</div>${awardsHtml(last.awards, 'p-awards', me)}`;
     } else if (G.phase === 'question' || G.phase === 'locked') {
       const rem = remaining();
       const open = G.phase === 'question' && rem > 0;
@@ -365,7 +368,7 @@
         ${G.question.image ? `<img class="p-img" src="${esc(G.question.image)}" alt="Picture for this question" onerror="this.outerHTML='<div class=&quot;banner&quot;>🖼 The picture did not load. Look at the big screen.</div>'">` : ''}
         ${optionsHtml('reveal', false, mine, G.correct)}
         <div class="banner">${pct}% got it right · ${st.after} still in</div>
-        ${(G.awards || []).length ? `<div class="upper muted" style="margin:18px 0 8px;text-align:center">This round's awards</div>${awardsHtml(G.awards, 'p-awards')}` : ''}`;
+        ${(G.awards || []).length ? `<div class="upper muted" style="margin:18px 0 8px;text-align:center">This round's awards</div>${awardsHtml(G.awards, 'p-awards', me)}` : ''}`;
     } else if (G.phase === 'over') {
       const won = (G.winnerIds || []).includes(me);
       const names = G.winners || [];
