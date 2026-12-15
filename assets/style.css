@@ -447,3 +447,21 @@ body.hurry::after {
 .sb-mid .awards.stack .aw-name { font-size: 16px; max-width: 100%; }
 .sb-mid .awards.stack .aw-detail { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-mid .awards.stack .award:only-child { grid-column: 1 / -1; }
+
+/* ---- scroll bars in the Christmas colours: a thin gold thumb on a dark green track ---- */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 211, 77, .45) rgba(255, 255, 255, .04); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgba(255, 255, 255, .04); border-radius: 999px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 211, 77, .45); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 211, 77, .7); }
+::-webkit-scrollbar-corner { background: transparent; }
+html { scrollbar-color: rgba(255, 211, 77, .45) #0b2016; }
+/* keep the scroll bar clear of the points column */
+.standings ol, .lchips, .drop-list { padding-right: 10px; scrollbar-gutter: stable; }
+/* end of game: fit on one screen, so only the lists scroll */
+.over .crown { font-size: 64px; line-height: 1.1; }
+.over .winner-name { margin-bottom: 4px !important; }
+.over .result { margin-bottom: 18px !important; }
+.over-grid .standings ol, .over-grid .drop-list { max-height: 34vh; }
+.over .awards.final { margin-bottom: 14px; }
+.over-grid .standings ol, .over-grid .drop-list { max-height: 32vh; }
