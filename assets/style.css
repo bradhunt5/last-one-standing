@@ -490,8 +490,10 @@ html { scrollbar-color: rgba(255, 211, 77, .45) #0b2016; }
 .prizes.small .pz-name { font-size: 22px; margin: 0; }
 .prizes.small .pz-detail { font-size: 12px; }
 .results { justify-content: flex-start; padding-top: 18px; }
-.over-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1600px; gap: 14px; }
+.standings li .how { flex: none; white-space: nowrap; }
+.over-grid.four { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .8fr); max-width: 1600px; gap: 14px; }
 .over-grid.four .standings li { font-size: 14px; gap: 8px; }
+.over-grid.four .standings li .pl { width: 2em; }
 .over-grid.four h3 { font-size: 17px; }
 .tally ul { margin: 0; padding: 0; list-style: none; max-height: 32vh; overflow: auto; padding-right: 10px; scrollbar-gutter: stable; }
 .tally li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
@@ -518,3 +520,6 @@ html { scrollbar-color: rgba(255, 211, 77, .45) #0b2016; }
 .pv-prizes .prize { padding: 10px 14px; animation: none; }
 .pv-prizes .pz-icon { font-size: 30px; }
 .pv-prizes .pz-name { font-size: 24px; }
+/* the narrow drop-off panel on the results screen: tighter columns so "N left" fits */
+.over-grid.four .drop-list { overflow-x: hidden; }
+.over-grid.four .drop-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; font-size: 14px; padding: 6px 2px; }

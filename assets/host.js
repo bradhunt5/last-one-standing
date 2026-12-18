@@ -720,9 +720,10 @@
             <ol>${sorted.map(p => {
               const fp = finishingPlace(G, p.id);
               const place = fp ? (fp.tied ? '=' : '') + fp.place : '';
-              const how = winIds.has(p.id) ? '🏆 Winner' + (out[p.id] != null ? ' · out on Q' + (out[p.id] + 1) : '')
-                : (out[p.id] != null ? 'Out on Q' + (out[p.id] + 1) + (qLabel(out[p.id]) ? ' (' + esc(qLabel(out[p.id])) + ')' : '') : '');
-              return `<li><span class="pl">${place}</span><span class="nm">${esc(p.name)}</span><span class="${winIds.has(p.id) ? 'ok' : 'muted'}">${how}</span><span class="pts">${fmtPts(scores[p.id])}</span></li>`;
+              // kept short so names have room; the question's label is in the tooltip
+              const how = winIds.has(p.id) ? '🏆 Winner' : (out[p.id] != null ? 'Out Q' + (out[p.id] + 1) : '');
+              const tip = out[p.id] != null ? `Out on question ${out[p.id] + 1}${qLabel(out[p.id]) ? ' (' + qLabel(out[p.id]) + ')' : ''}` : '';
+              return `<li><span class="pl">${place}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span><span class="how ${winIds.has(p.id) ? 'ok' : 'muted'}" title="${esc(tip)}">${how}</span><span class="pts">${fmtPts(scores[p.id])}</span></li>`;
             }).join('')}</ol>
           </div>
           ${ghostsCard()}
@@ -777,7 +778,7 @@
     const ghosts = ghostBoard(G);
     if (!ghosts.length) return '';
     return `<div class="card standings ghosts-final"><h3>👻 Ghosts of Christmas Past <span class="muted" style="font-size:13px;font-weight:600">· points while in, plus points as a ghost</span></h3>
-      <ol>${ghosts.map((g, k) => `<li><span class="pl">${k + 1}</span><span class="nm">${esc(g.name)}</span><span class="muted">Out on Q${g.outQ + 1}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}</ol></div>`;
+      <ol>${ghosts.map((g, k) => `<li><span class="pl">${k + 1}</span><span class="nm" title="${esc(g.name)}">${esc(g.name)}</span><span class="how muted" title="Out on question ${g.outQ + 1}">Out Q${g.outQ + 1}</span><span class="pts">${fmtPts(g.pts)}</span></li>`).join('')}</ol></div>`;
   }
 
   const qLabel = i => (gameQs[i] && gameQs[i].label) || '';
