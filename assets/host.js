@@ -83,7 +83,8 @@
     if (saved.code && Array.isArray(saved.gameQs) && saved.gameQs.length) {
       try {
         const g = await store.getGame(saved.code);
-        if (g && g.hostUid === store.uid && g.phase !== 'over') resumable = { code: saved.code, g, qs: saved.gameQs };
+        // a finished game can be reopened too, e.g. to carry on announcing the prizes after a reload
+        if (g && g.hostUid === store.uid) resumable = { code: saved.code, g, qs: saved.gameQs };
       } catch (e) { /* ignore */ }
     }
     app.addEventListener('click', onClick);
@@ -101,8 +102,8 @@
     app.innerHTML = `
       <div class="setup wrap">
         <header class="brand">${logo()} ${modeBadge()}</header>
-        ${resumable ? `<div class="card resume"><div>Game <b>${esc(resumable.code)}</b> is still running (${phaseText(resumable.g)}).</div>
-          <button class="btn btn-primary" id="resume">Resume that game</button></div>` : ''}
+        ${resumable ? `<div class="card resume"><div>${resumable.g.phase === 'over' ? `Game <b>${esc(resumable.code)}</b> has finished. Reopen it to show the prizes and results.` : `Game <b>${esc(resumable.code)}</b> is still running (${phaseText(resumable.g)}).`}</div>
+          <button class="btn btn-primary" id="resume">${resumable.g.phase === 'over' ? 'Reopen that game' : 'Resume that game'}</button></div>` : ''}
         <section class="card">
           <h2>1. Load your questions</h2>
           <p class="muted">One question per row: <code>question, A, B, C, D, answer, label, seconds, image</code>. The answer is the letter of the right option.
@@ -179,7 +180,7 @@
         qIndex: -1, total: draftQs.length, duration, baseDuration: duration, question: null, correct: null, endsAt: 0,
         out: {}, kicked: {}, reprieve: false, stats: null,
         names: {}, scores: {}, roundPts: {}, roundMs: {}, awards: [], history: [],
-        changes: {}, timeSum: {}, timeN: {}, firstOut: null,
+        changes: {}, timeSum: {}, timeN: {}, firstOut: null, rightN: {}, bestMs: {}, ghostPts: {}, prizeStep: 0,
         playerCount: 0, aliveCount: 0, winners: [], winnerIds: [],
       };
       await store.createGame(c, g);
@@ -354,12 +355,19 @@
     const changes = { ...(G.changes || {}) }, timeSum = { ...(G.timeSum || {}) }, timeN = { ...(G.timeN || {}) };
     if (trackQ === i) Object.entries(track).forEach(([id, r]) => { if (r.n) changes[id] = (changes[id] || 0) + r.n; });
     alive.forEach(p => { if (roundMs[p.id] != null) { timeSum[p.id] = (timeSum[p.id] || 0) + roundMs[p.id]; timeN[p.id] = (timeN[p.id] || 0) + 1; } });
+    // personal stats: right answers, fastest right answer, points earned as a ghost
+    const rightN = { ...(G.rightN || {}) }, bestMs = { ...(G.bestMs || {}) }, ghostPts = { ...(G.ghostPts || {}) };
+    Object.entries(roundPts).forEach(([id, pts]) => {
+      rightN[id] = (rightN[id] || 0) + 1;
+      if (roundMs[id] != null && (bestMs[id] == null || roundMs[id] < bestMs[id])) bestMs[id] = roundMs[id];
+      if (G.out[id] != null) ghostPts[id] = (ghostPts[id] || 0) + pts;
+    });
     let firstOut = G.firstOut || null;
     if (!firstOut && wrong.length && alive.length > 1) {
       const f = wrong.filter(p => roundMs[p.id] != null).sort((a, b) => roundMs[a.id] - roundMs[b.id])[0] || wrong[0];
       firstOut = { id: f.id, q: i, ms: roundMs[f.id] != null ? roundMs[f.id] : null };
     }
-    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after, roundMs, roundPts, scores, awards, history, changes, timeSum, timeN, firstOut });
+    patch({ phase: 'reveal', correct, out, reprieve, stats, aliveCount: stats.after, roundMs, roundPts, scores, awards, history, changes, timeSum, timeN, firstOut, rightN, bestMs, ghostPts });
   }
 
   // This round's awards, funniest first, at most six so they fit on the screen.
@@ -425,7 +433,7 @@
     // A lone survivor who has just been knocked out on their solo run is still the last one standing.
     // If several went out together (nobody got it right), there's no winner.
     if (!winners.length && G.stats && G.stats.before === 1) winners = players.filter(p => G.out[p.id] === G.qIndex);
-    patch({ phase: 'over', winners: winners.map(p => p.name), winnerIds: winners.map(p => p.id), aliveCount: alivePlayers().length });
+    patch({ phase: 'over', winners: winners.map(p => p.name), winnerIds: winners.map(p => p.id), aliveCount: alivePlayers().length, prizeStep: 0 });
   }
 
   function endGame() {
@@ -506,6 +514,9 @@
         case 'next': next(); break;
         case 'end': endGame(); break;
         case 'new': newGame(); break;
+        case 'prize': // reveal the next prize, then the full results
+          if (G && G.phase === 'over') { patch({ prizeStep: (G.prizeStep || 0) + 1 }); if (Sfx.enabled) Sfx.ding(); }
+          break;
         case 'presenter': window.open('presenter.html' + location.search.replace(/[?&]t=\d+/, ''), 'lots-presenter', 'width=1000,height=780'); break;
       }
     } finally {
@@ -681,18 +692,26 @@
       return (out[b.id] == null ? -1 : out[b.id]) - (out[a.id] == null ? -1 : out[a.id])
         || (scores[b.id] || 0) - (scores[a.id] || 0);
     });
-    let title;
-    if (!names.length) title = 'No winner this time!';
-    else if (names.length <= 6) title = names.map(esc).join(' &amp; ');
-    else title = `${names.length} joint winners`;
+    const pz = prizes(G), step = G.prizeStep || 0;
+    if (step <= pz.length) {
+      // the prize announcement: one card at a time, the biggest last
+      const nextP = pz[step];
+      const label = nextP ? `Reveal ${AWARDS[nextP.k].title} ${nextP.k === 'lastelf' ? '👑' : '🥁'}` : 'Show the full results →';
+      app.innerHTML = `
+        <div class="over wrap-wide announce">
+          <div class="crown">🎁🎄🎁</div>
+          <div class="upper muted">Game over · ${names.length ? runText(G, out) : `everyone left went out on question ${G.qIndex + 1}`}</div>
+          <h1 class="winner-name">The prize winners</h1>
+          ${prizesHtml(G, 'big', null, step)}
+          <div class="row" style="justify-content:center;margin-top:34px"><button class="btn btn-primary btn-xl" data-act="prize" data-primary>${label}</button></div>
+        </div>`;
+      return;
+    }
     app.innerHTML = `
-      <div class="over wrap-wide">
-        <div class="crown">${names.length ? '🎁👑🎁' : '🎄'}</div>
-        <div class="upper muted">${!names.length ? 'Nobody made it to the end' : names.length > 1 ? 'Joint winners' : 'The last one standing'}</div>
-        <h1 class="winner-name" style="margin-bottom:8px">${title}</h1>
-        <p class="result" style="margin:0 0 26px">${names.length ? runText(G, out) : `Everyone left went out on question ${G.qIndex + 1} of ${G.total}`}</p>
+      <div class="over wrap-wide results">
+        ${prizesHtml(G, 'small', null, pz.length)}
         ${awardsHtml(finalAwards(G), 'final')}
-        <div class="over-grid">
+        <div class="over-grid four">
           <div class="card standings">
             <h3>Leaderboard <span class="muted" style="font-size:13px;font-weight:600">· speed points on the right</span></h3>
             <ol>${sorted.map(p => {
@@ -704,6 +723,7 @@
             }).join('')}</ol>
           </div>
           ${ghostsCard()}
+          ${tallyCard()}
           ${dropOffHtml(out)}
         </div>
         <div class="row" style="justify-content:center;margin-top:20px"><button class="btn btn-ghost" data-act="new">Set up a new game</button></div>
@@ -738,6 +758,16 @@
       <div class="list-card nice"><h3>😇 Santa's Nice List <span class="muted">· ${nice.length} still in</span></h3>
         ${boardRows(nice, MAX)}</div>
     </div>`;
+  }
+
+  // How often each round award was won, and by whom.
+  function tallyCard() {
+    const t = awardTally(G);
+    if (!t.length) return '';
+    return `<div class="card tally"><h3>🏆 Award stats</h3><ul>${t.map(r => {
+      const A = AWARDS[r.k];
+      return `<li><span class="ti">${A.icon}</span><span class="tt"><b>${esc(A.title)}</b><span class="muted">${r.top.map(x => `${esc(x.name)}${x.n > 1 ? ' ×' + x.n : ''}`).join(', ')}</span></span></li>`;
+    }).join('')}</ul></div>`;
   }
 
   function ghostsCard() {

@@ -67,7 +67,85 @@ function finishingPlace(G, id) {
 
 // ---- Speed points and round awards ------------------------------------------
 
-// The end-of-game awards. Each one is left out if nobody really earned it.
+// ---- Prizes ------------------------------------------------------------------
+
+// Final order: winners first, then whoever lasted longest, then speed points.
+function leaderboard(G) {
+  const names = G.names || {}, out = G.out || {}, scores = G.scores || {}, kicked = G.kicked || {};
+  const win = new Set(G.winnerIds || []);
+  const lasted = id => out[id] == null ? Infinity : out[id];
+  return Object.keys(names).filter(id => !kicked[id]).sort((a, b) =>
+    (win.has(b) - win.has(a)) || (lasted(b) - lasted(a)) || ((scores[b] || 0) - (scores[a] || 0)));
+}
+
+// Elf of the Year: most Santa's Little Helper awards (fastest right answer in a round). A tie,
+// or nobody winning it twice, goes to whoever had the fastest winning answer.
+function elfOfTheYear(G) {
+  const names = G.names || {}, n = {}, best = {};
+  (G.history || []).forEach(h => h.awards.forEach(a => {
+    if ((a.k !== 'helper' && a.k !== 'star') || !a.id || !names[a.id]) return;
+    n[a.id] = (n[a.id] || 0) + 1;
+    if (a.ms != null && (best[a.id] == null || a.ms < best[a.id])) best[a.id] = a.ms;
+  }));
+  const ids = Object.keys(n).sort((a, b) => n[b] - n[a] || (best[a] ?? 1e9) - (best[b] ?? 1e9));
+  if (!ids.length) return null;
+  const id = ids[0];
+  return { k: 'elf', id, name: names[id], n: n[id], ms: best[id], onTime: n[id] < 2 || (ids[1] && n[ids[1]] === n[id]) };
+}
+
+// The three prizes, in the order they're announced (the biggest last).
+function prizes(G) {
+  const names = G.names || {}, scores = G.scores || {}, list = [];
+  const elf = elfOfTheYear(G);
+  if (elf) list.push(elf);
+  const lastId = leaderboard(G)[0];
+  const ghost = ghostBoard(G).find(g => g.id !== lastId);
+  if (ghost) list.push({ k: 'ghostgame', id: ghost.id, name: ghost.name, pts: ghost.pts });
+  if (lastId) {
+    const win = G.winnerIds || [];
+    list.push({ k: 'lastelf', id: lastId, name: names[lastId], pts: scores[lastId] || 0, joint: win.length > 1 ? win.length : 0, none: !win.length });
+  }
+  return list;
+}
+
+// Prize cards. The first `shown` are revealed; the rest wait face down.
+function prizesHtml(G, cls, me, shown) {
+  const list = prizes(G);
+  if (!list.length) return '';
+  return `<div class="prizes ${cls || ''}">${list.map((a, k) => {
+    const A = AWARDS[a.k] || {};
+    if (k >= shown) return `<div class="prize facedown"><div class="pz-icon">${A.icon}</div><div class="pz-title">${esc(A.title)}</div><div class="pz-name">🥁</div><div class="pz-detail">${esc(A.desc)}</div></div>`;
+    const mine = me && a.id === me;
+    return `<div class="prize prize-${a.k}${mine ? ' mine' : ''}"><div class="pz-icon">${A.icon}</div><div class="pz-title">${esc(A.title)}</div>
+      <div class="pz-name">${esc(a.name)}</div><div class="pz-detail">${esc(prizeDetail(a))}</div>${mine ? '<div class="pz-you">That\'s you! 🎉</div>' : ''}</div>`;
+  }).join('')}</div>`;
+}
+
+function prizeDetail(a) {
+  if (a.k === 'elf') return `Santa's Little Helper ${a.n} time${a.n === 1 ? '' : 's'}${a.ms != null ? ` · fastest ${(a.ms / 1000).toFixed(1)}s` : ''}${a.onTime ? ' (decided on fastest time)' : ''}`;
+  if (a.k === 'ghostgame') return `${fmtPts(a.pts)} points while in and as a ghost`;
+  if (a.k === 'lastelf') return a.none ? `Nobody made it to the end, so top of the leaderboard · ${fmtPts(a.pts)} points`
+    : a.joint ? `One of ${a.joint} joint winners, with the most points · ${fmtPts(a.pts)}` : `The last one standing · ${fmtPts(a.pts)} points`;
+  return '';
+}
+
+// How often each round award was won, and by whom, for the results screen.
+function awardTally(G) {
+  const names = G.names || {}, by = {};
+  (G.history || []).forEach(h => h.awards.forEach(a => {
+    const ids = a.ids || (a.id ? [a.id] : []);
+    if (!ids.length) return;
+    const k = a.k === 'star' ? 'helper' : a.k;
+    by[k] = by[k] || {};
+    ids.forEach(id => { if (names[id]) by[k][id] = (by[k][id] || 0) + 1; });
+  }));
+  const order = ['helper', 'grinch', 'ghost', 'miracle', 'soclose', 'photo', 'shopper', 'flipper', 'sleepy'];
+  return order.filter(k => by[k]).map(k => ({
+    k, top: Object.entries(by[k]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ id, name: names[id], n })),
+  }));
+}
+
+// The other end-of-game awards. Each one is left out if nobody really earned it.
 function finalAwards(G) {
   const names = G.names || {}, scores = G.scores || {}, list = [];
   const has = id => id && names[id];
@@ -79,10 +157,6 @@ function finalAwards(G) {
     (G.history || []).forEach(h => h.awards.forEach(a => { if (keys.includes(a.k) && a.id) n[a.id] = (n[a.id] || 0) + 1; }));
     return most(n);
   };
-  const elf = tally(['helper', 'star']);
-  if (elf && elf[1] >= 2) list.push({ k: 'elf', id: elf[0], name: names[elf[0]], n: elf[1] });
-  const ghost = ghostBoard(G)[0];
-  if (ghost && ghost.pts > 0) list.push({ k: 'ghostgame', id: ghost.id, name: ghost.name, pts: ghost.pts });
   const grinch = tally(['grinch']);
   if (grinch && grinch[1] >= 2) list.push({ k: 'grinchyear', id: grinch[0], name: names[grinch[0]], n: grinch[1] });
   const flip = most(G.changes || {});
@@ -118,7 +192,8 @@ const AWARDS = {
   photo: { icon: '📸', title: 'Photo Finish', desc: 'Right answers a split second apart' },
   // end of game
   top: { icon: '🏅', title: 'Top Scorer', desc: 'Most speed points' },
-  elf: { icon: '🧝', title: 'Elf of the Year', desc: "Most Santa's Little Helper awards" },
+  lastelf: { icon: '👑', title: 'Last Elf Standing', desc: 'Lasted the longest' },
+  elf: { icon: '🧝', title: 'Elf of the Year', desc: "Most Santa's Little Helper awards, then the fastest" },
   ghostgame: { icon: '👻', title: 'Ghost of the Game', desc: 'Top of the Ghosts of Christmas Past' },
   grinchyear: { icon: '💚', title: 'Grinch of the Year', desc: 'Most Grinch awards' },
   indecisive: { icon: '🔄', title: 'Most Indecisive', desc: 'Most answer changes all game' },

@@ -34,7 +34,9 @@
     if (G.phase === 'over') {
       const names = G.winners || [];
       body = `<div class="pv-q"><div class="upper muted">${names.length > 1 ? 'Joint winners' : names.length ? 'Winner' : 'No winner'}</div>
-        <h1>${names.length ? names.slice(0, 6).map(esc).join(' &amp; ') + (names.length > 6 ? ` and ${names.length - 6} more` : '') : 'Nobody made it to the end'}</h1></div>`;
+        <h1>${names.length ? names.slice(0, 6).map(esc).join(' &amp; ') + (names.length > 6 ? ` and ${names.length - 6} more` : '') : 'Nobody made it to the end'}</h1>
+        <div class="upper muted" style="margin-top:18px">Prize winners (only you can see the ones not revealed yet)</div>
+        ${prizesHtml(G, 'pv-prizes', null, 99)}</div>`;
     } else if (q) {
       const ansIdx = LETTERS.indexOf(q.ans);
       body = `<div class="pv-q">

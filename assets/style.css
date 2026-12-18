@@ -467,3 +467,53 @@ html { scrollbar-color: rgba(255, 211, 77, .45) #0b2016; }
 .over-grid .standings ol, .over-grid .drop-list { max-height: 32vh; }
 .award.mine { border: 2px solid var(--accent); box-shadow: 0 0 18px rgba(255, 211, 77, .25); }
 .p-center.reading { min-height: 46vh; padding-top: 10px; }
+
+/* ---- prize announcement ---- */
+.prizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; width: 100%; max-width: 1300px; margin: 0 auto; }
+.prize { position: relative; text-align: center; background: var(--panel); border: 2px solid rgba(255, 211, 77, .55); border-radius: 22px; padding: 22px 18px; animation: prize-in .6s cubic-bezier(.2, 1.4, .4, 1); }
+.prize.facedown { border-style: dashed; border-color: var(--line); animation: none; opacity: .75; }
+.prize.facedown .pz-name { --amp: 1.15; display: inline-block; animation: beat 1.2s ease-in-out infinite; }
+.prize-lastelf { border-color: var(--accent); background: rgba(255, 211, 77, .1); box-shadow: 0 0 50px rgba(255, 211, 77, .25); }
+.prize.mine { box-shadow: 0 0 0 3px var(--accent), 0 0 30px rgba(255, 211, 77, .35); }
+.pz-icon { font-size: 64px; line-height: 1; }
+.pz-title { margin-top: 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); font-weight: 800; }
+.pz-name { font-size: clamp(28px, 3.2vw, 50px); font-weight: 900; margin: 8px 0 6px; overflow-wrap: anywhere; }
+.pz-detail { color: var(--muted); font-weight: 600; font-size: 15px; }
+.pz-you { margin-top: 8px; font-weight: 800; color: var(--accent); }
+@keyframes prize-in { from { transform: scale(.6) rotate(-3deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.announce .winner-name { margin: 4px 0 26px !important; }
+.prizes.small { margin-bottom: 14px; }
+.prizes.small .prize { padding: 10px 14px; animation: none; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; text-align: left; align-items: center; }
+.prizes.small .pz-icon { font-size: 36px; grid-row: span 3; }
+.prizes.small .pz-title { margin: 0; font-size: 12px; }
+.prizes.small .pz-name { font-size: 22px; margin: 0; }
+.prizes.small .pz-detail { font-size: 12px; }
+.results { justify-content: flex-start; padding-top: 18px; }
+.over-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1600px; gap: 14px; }
+.over-grid.four .standings li { font-size: 14px; gap: 8px; }
+.over-grid.four h3 { font-size: 17px; }
+.tally ul { margin: 0; padding: 0; list-style: none; max-height: 32vh; overflow: auto; padding-right: 10px; scrollbar-gutter: stable; }
+.tally li { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.tally .ti { font-size: 22px; }
+.tally .tt { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.tally .tt .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1100px) { .over-grid.four { grid-template-columns: 1fr 1fr; } }
+/* phones */
+.p-prizes { grid-template-columns: 1fr; gap: 10px; }
+.p-prizes .prize { padding: 12px 14px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; text-align: left; align-items: center; }
+.p-prizes .pz-icon { font-size: 34px; grid-row: span 4; }
+.p-prizes .pz-title { margin: 0; font-size: 12px; }
+.p-prizes .pz-name { font-size: 22px; margin: 2px 0; }
+.p-prizes .pz-detail { font-size: 13px; }
+.p-prizes .pz-you { margin-top: 2px; }
+.mystats { margin-top: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px 14px; }
+.mystats ul { list-style: none; margin: 0; padding: 0; }
+.mystats li { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.mystats .ml { flex: 1; color: var(--muted); font-weight: 600; }
+.mystats b { font-variant-numeric: tabular-nums; }
+.mychips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mychip { background: rgba(255, 211, 77, .12); border: 1px solid rgba(255, 211, 77, .45); border-radius: 999px; padding: 4px 11px; font-weight: 700; font-size: 14px; }
+.pv-prizes { grid-template-columns: 1fr; margin-top: 8px; }
+.pv-prizes .prize { padding: 10px 14px; animation: none; }
+.pv-prizes .pz-icon { font-size: 30px; }
+.pv-prizes .pz-name { font-size: 24px; }

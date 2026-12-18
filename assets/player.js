@@ -251,6 +251,36 @@
     return h;
   }
 
+  // This player's own game, for the end screen.
+  function myStatsHtml() {
+    const v = k => (G[k] || {})[me];
+    const out = G.out || {};
+    const fp = finishingPlace(G, me);
+    const total = G.playerCount || Object.keys(G.names || {}).length;
+    const won = (G.winnerIds || []).includes(me);
+    const sec = ms => (ms / 1000).toFixed(1) + 's';
+    const rows = [
+      ['🏁', 'Finished', fp ? `${fp.tied ? 'Joint ' : ''}${ordinal(fp.place)} of ${total}` : '–'],
+      ['🚪', 'Went out on', out[me] != null ? `Question ${out[me] + 1}${won ? ' (still the winner)' : ''}` : 'Never! 🎉'],
+      ['⭐', 'Speed points', fmtPts(v('scores'))],
+    ];
+    if (v('ghostPts')) rows.push(['👻', 'Of which ghost points', fmtPts(v('ghostPts'))]);
+    rows.push(['✅', 'Right answers', String(v('rightN') || 0)]);
+    if (v('bestMs') != null) rows.push(['⚡', 'Fastest right answer', sec(v('bestMs'))]);
+    if (v('timeN')) rows.push(['⏱', 'Average answer time', sec(G.timeSum[me] / G.timeN[me])]);
+    rows.push(['🔄', 'Answer changes', String(v('changes') || 0)]);
+    const gb = ghostBoard(G), gk = gb.findIndex(g => g.id === me);
+    if (gk >= 0) rows.push(['👻', 'Ghosts of Christmas Past', `${ordinal(gk + 1)} of ${gb.length}`]);
+    // awards won during the game
+    const won2 = {};
+    (G.history || []).forEach(h => h.awards.forEach(a => { if (a.id === me || (a.ids || []).includes(me)) won2[a.k] = (won2[a.k] || 0) + 1; }));
+    const aw = Object.entries(won2).map(([k, n]) => `<span class="mychip">${AWARDS[k].icon} ${esc(AWARDS[k].title)}${n > 1 ? ' ×' + n : ''}</span>`).join('');
+    return `<div class="mystats"><div class="r-head">📊 Your game</div>
+      <ul>${rows.map(([i, l, val]) => `<li><span>${i}</span><span class="ml">${l}</span><b>${val}</b></li>`).join('')}</ul>
+      <div class="ml" style="margin:10px 0 6px">🏆 Awards you won</div>
+      <div class="mychips">${aw || '<span class="muted">None this time. There\'s always next year!</span>'}</div></div>`;
+  }
+
   function optionsHtml(cls, interactive, mine, correct) {
     const q = G.question;
     return `<div class="p-opts ${cls}">${LETTERS.map((L, k) => `
@@ -372,32 +402,19 @@
     } else if (G.phase === 'over') {
       const won = (G.winnerIds || []).includes(me);
       const names = G.winners || [];
-      if (won) {
-        document.body.dataset.mood = 'good';
-        body = `<div class="p-center"><div class="big-emoji">👑</div>
-          <div class="verdict good">${names.length > 1 ? 'Joint winner!' : 'You win!'}</div>
-          <p>${names.length > 1 ? `You share the crown with ${names.length - 1} other${names.length > 2 ? 's' : ''}.` : 'The last one standing. Take a bow.'}</p>
-          <p class="muted">${runText(G, out)}</p>
-          <p class="p-speed">⭐ ${fmtPts((G.scores || {})[me])} speed points</p>
-          ${awardsHtml(finalAwards(G), 'p-awards')}</div>`;
-      } else {
-        const shown = names.length <= 6 ? names.map(esc).join(' &amp; ') : `${names.length} joint winners`;
-        body = names.length ? `<div class="p-center"><div class="big-emoji">🎁</div><div class="upper muted">${names.length > 1 ? 'Winners' : 'Winner'}</div>
-          <div class="verdict" style="${names.length > 2 ? 'font-size:28px' : ''}">${shown}</div>
-          <p class="muted">${runText(G, out)}</p>` : `<div class="p-center"><div class="big-emoji">🎄</div><div class="upper muted">Game over</div>
-          <div class="verdict">No winner this time!</div>
-          <p class="muted">Nobody made it to the end.</p>`;
-        body += `
-          ${(() => {
-            if (!names.length && out[me] === G.qIndex) return '<p class="verdict" style="font-size:26px;margin-top:6px">You lasted as long as anyone!</p>';
-            const fp = finishingPlace(G, me); return fp ?`<p class="verdict" style="font-size:26px;margin-top:6px">You finished ${fp.tied ? 'joint ' : ''}${ordinal(fp.place)}${G.playerCount ? ` of ${G.playerCount}` : ''}</p>` : ''; })()}
-          ${isOut ? `<p class="muted">You went out on question ${out[me] + 1}. Thanks for playing!</p>` : ''}
-          <p class="p-speed">⭐ ${fmtPts((G.scores || {})[me])} speed points</p>
-          ${(() => { const gb = ghostBoard(G), k = gb.findIndex(g => g.id === me);
-            return k >= 0 ? `<p class="muted">👻 ${ordinal(k + 1)} of ${gb.length} on the Ghosts of Christmas Past</p>` : ''; })()}
-          ${awardsHtml(finalAwards(G), 'p-awards')}
-          <button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
-      }
+      const pz = prizes(G), step = G.prizeStep || 0;
+      if (won) document.body.dataset.mood = 'good';
+      const head = won
+        ? `<div class="big-emoji">👑</div><div class="verdict good">${names.length > 1 ? 'Joint winner!' : 'You win!'}</div><p class="muted">${runText(G, out)}</p>`
+        : `<div class="big-emoji">🎄</div><div class="verdict">Game over</div>
+          <p class="muted">${names.length ? (names.length > 1 ? `${names.length} joint winners` : `${esc(names[0])} is the last one standing`) : 'Nobody made it to the end'}</p>`;
+      body = `<div style="text-align:center;margin:8px 0 14px">${head}</div>
+        <div class="upper muted" style="text-align:center;margin-bottom:8px">🎁 Prize winners</div>
+        ${prizesHtml(G, 'p-prizes', me, step)}
+        ${step < pz.length ? '<p class="muted" style="text-align:center;margin:8px 0 0">🥁 Watch the big screen for the rest…</p>' : ''}
+        ${myStatsHtml()}
+        ${step > pz.length ? `<div class="upper muted" style="text-align:center;margin:22px 0 8px">More awards</div>${awardsHtml(finalAwards(G), 'p-awards', me)}` : ''}
+        <div style="text-align:center;margin-top:22px"><button class="btn btn-ghost" data-act="leave">Join another game</button></div>`;
     }
     const roster = G.phase !== 'lobby' && G.phase !== 'over' ? rosterHtml() : '';
     app.innerHTML = `<div class="wrap">${topBar()}${body}${roster}</div>`;
