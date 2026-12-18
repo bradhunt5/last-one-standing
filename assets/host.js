@@ -16,10 +16,11 @@
   // When this screen saw each player's answer arrive (and how often they changed it), for speed
   // points and awards. Timed on this one clock, so a phone with its clock set wrong can't gain.
   let track = {}, trackQ = -1;
+  let resumeCode = null; // a game offered on the setup screen, kept saved until the host picks something
 
   // ---------- persistence (so a refresh doesn't lose the game) ----------
   function saveLocal() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify({ code, draftQs, gameQs, duration })); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ code: code || resumeCode, draftQs, gameQs, duration })); } catch (e) { /* private mode */ }
   }
   function loadLocal() {
     try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; }
@@ -96,6 +97,8 @@
   // ---------- setup screen ----------
   function renderSetup(resumable) {
     G = null; code = null;
+    resumeCode = resumable ? resumable.code : null;
+    if (resumable) gameQs = resumable.qs;
     Music.setWanted(false);
     if (typeof syncPresenter === 'function') syncPresenter();
     const phaseText = g => g.phase === 'lobby' ? 'waiting in the lobby' : `on question ${g.qIndex + 1} of ${g.total}`;

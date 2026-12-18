@@ -79,33 +79,40 @@ function leaderboard(G) {
 }
 
 // Elf of the Year: most Santa's Little Helper awards (fastest right answer in a round). A tie,
-// or nobody winning it twice, goes to whoever had the fastest winning answer.
-function elfOfTheYear(G) {
-  const names = G.names || {}, n = {}, best = {};
+// or nobody winning it twice, goes to whoever had the fastest winning answer. People in `skip`
+// already have a prize; if every helper has one, it goes to the fastest right answer of the rest.
+function elfOfTheYear(G, skip) {
+  const names = G.names || {}, kicked = G.kicked || {}, n = {}, best = {};
+  const ok = id => id && names[id] && !kicked[id] && !skip.has(id);
   (G.history || []).forEach(h => h.awards.forEach(a => {
-    if ((a.k !== 'helper' && a.k !== 'star') || !a.id || !names[a.id]) return;
+    if ((a.k !== 'helper' && a.k !== 'star') || !ok(a.id)) return;
     n[a.id] = (n[a.id] || 0) + 1;
     if (a.ms != null && (best[a.id] == null || a.ms < best[a.id])) best[a.id] = a.ms;
   }));
   const ids = Object.keys(n).sort((a, b) => n[b] - n[a] || (best[a] ?? 1e9) - (best[b] ?? 1e9));
-  if (!ids.length) return null;
-  const id = ids[0];
-  return { k: 'elf', id, name: names[id], n: n[id], ms: best[id], onTime: n[id] < 2 || (ids[1] && n[ids[1]] === n[id]) };
+  if (ids.length) {
+    const id = ids[0];
+    return { k: 'elf', id, name: names[id], n: n[id], ms: best[id], onTime: n[id] < 2 || (ids[1] && n[ids[1]] === n[id]) };
+  }
+  const fast = Object.entries(G.bestMs || {}).filter(([id]) => ok(id)).sort((a, b) => a[1] - b[1])[0];
+  return fast ? { k: 'elf', id: fast[0], name: names[fast[0]], n: 0, ms: fast[1] } : null;
 }
 
-// The three prizes, in the order they're announced (the biggest last).
+// The three prizes, in the order they're announced (the biggest last). Nobody wins two:
+// Last Elf Standing is decided first, then Ghost of the Game, then Elf of the Year.
 function prizes(G) {
-  const names = G.names || {}, scores = G.scores || {}, list = [];
-  const elf = elfOfTheYear(G);
-  if (elf) list.push(elf);
+  const names = G.names || {}, scores = G.scores || {}, taken = new Set();
   const lastId = leaderboard(G)[0];
-  const ghost = ghostBoard(G).find(g => g.id !== lastId);
-  if (ghost) list.push({ k: 'ghostgame', id: ghost.id, name: ghost.name, pts: ghost.pts });
+  let last = null, ghost = null;
   if (lastId) {
     const win = G.winnerIds || [];
-    list.push({ k: 'lastelf', id: lastId, name: names[lastId], pts: scores[lastId] || 0, joint: win.length > 1 ? win.length : 0, none: !win.length });
+    last = { k: 'lastelf', id: lastId, name: names[lastId], pts: scores[lastId] || 0, joint: win.length > 1 ? win.length : 0, none: !win.length };
+    taken.add(lastId);
   }
-  return list;
+  const g = ghostBoard(G).find(x => !taken.has(x.id) && x.pts > 0);
+  if (g) { ghost = { k: 'ghostgame', id: g.id, name: g.name, pts: g.pts }; taken.add(g.id); }
+  const elf = elfOfTheYear(G, taken);
+  return [elf, ghost, last].filter(Boolean);
 }
 
 // Prize cards. The first `shown` are revealed; the rest wait face down.
@@ -122,7 +129,8 @@ function prizesHtml(G, cls, me, shown) {
 }
 
 function prizeDetail(a) {
-  if (a.k === 'elf') return `Santa's Little Helper ${a.n} time${a.n === 1 ? '' : 's'}${a.ms != null ? ` · fastest ${(a.ms / 1000).toFixed(1)}s` : ''}${a.onTime ? ' (decided on fastest time)' : ''}`;
+  if (a.k === 'elf') return !a.n ? `Fastest right answer of the game · ${(a.ms / 1000).toFixed(1)}s`
+    : `Santa's Little Helper ${a.n} time${a.n === 1 ? '' : 's'}${a.ms != null ? ` · fastest ${(a.ms / 1000).toFixed(1)}s` : ''}${a.onTime ? ' (decided on fastest time)' : ''}`;
   if (a.k === 'ghostgame') return `${fmtPts(a.pts)} points while in and as a ghost`;
   if (a.k === 'lastelf') return a.none ? `Nobody made it to the end, so top of the leaderboard · ${fmtPts(a.pts)} points`
     : a.joint ? `One of ${a.joint} joint winners, with the most points · ${fmtPts(a.pts)}` : `The last one standing · ${fmtPts(a.pts)} points`;
@@ -193,7 +201,7 @@ const AWARDS = {
   // end of game
   top: { icon: '🏅', title: 'Top Scorer', desc: 'Most speed points' },
   lastelf: { icon: '👑', title: 'Last Elf Standing', desc: 'Lasted the longest' },
-  elf: { icon: '🧝', title: 'Elf of the Year', desc: "Most Santa's Little Helper awards, then the fastest" },
+  elf: { icon: '🧝', title: 'Elf of the Year', desc: 'The fastest elf at the North Pole' },
   ghostgame: { icon: '👻', title: 'Ghost of the Game', desc: 'Top of the Ghosts of Christmas Past' },
   grinchyear: { icon: '💚', title: 'Grinch of the Year', desc: 'Most Grinch awards' },
   indecisive: { icon: '🔄', title: 'Most Indecisive', desc: 'Most answer changes all game' },
