@@ -78,7 +78,7 @@ function leaderboard(G) {
     (win.has(b) - win.has(a)) || (lasted(b) - lasted(a)) || ((scores[b] || 0) - (scores[a] || 0)));
 }
 
-// Elf of the Year: most Santa's Little Helper awards (fastest right answer in a round). A tie,
+// Elf of the Year: most Elf of the Round awards (fastest right answer in a round). A tie,
 // or nobody winning it twice, goes to whoever had the fastest winning answer. People in `skip`
 // already have a prize; if every helper has one, it goes to the fastest right answer of the rest.
 function elfOfTheYear(G, skip) {
@@ -130,7 +130,7 @@ function prizesHtml(G, cls, me, shown) {
 
 function prizeDetail(a) {
   if (a.k === 'elf') return !a.n ? `Fastest right answer of the game · ${(a.ms / 1000).toFixed(1)}s`
-    : `Santa's Little Helper ${a.n} time${a.n === 1 ? '' : 's'}${a.ms != null ? ` · fastest ${(a.ms / 1000).toFixed(1)}s` : ''}${a.onTime ? ' (decided on fastest time)' : ''}`;
+    : `Elf of the Round ${a.n} time${a.n === 1 ? '' : 's'}${a.ms != null ? ` · fastest ${(a.ms / 1000).toFixed(1)}s` : ''}${a.onTime ? ' (decided on fastest time)' : ''}`;
   if (a.k === 'ghostgame') return `${fmtPts(a.pts)} points while in and as a ghost`;
   if (a.k === 'lastelf') return a.none ? `Nobody made it to the end, so top of the leaderboard · ${fmtPts(a.pts)} points`
     : a.joint ? `One of ${a.joint} joint winners, with the most points · ${fmtPts(a.pts)}` : `The last one standing · ${fmtPts(a.pts)} points`;
@@ -188,7 +188,7 @@ function speedPoints(ms, durationMs) {
 
 const AWARDS = {
   star: { icon: '⭐', title: 'Christmas Star', desc: 'The only one to get it right' },
-  helper: { icon: '🎅', title: "Santa's Little Helper", desc: 'Fastest right answer' },
+  helper: { icon: '🧝', title: 'Elf of the Round', desc: 'Fastest right answer' },
   grinch: { icon: '💚', title: 'The Grinch', desc: 'Fastest wrong answer' },
   shopper: { icon: '🛍️', title: 'Last-Minute Shopper', desc: 'Right, with the least time to spare' },
   flipper: { icon: '🔄', title: 'Indecisive Elf', desc: 'Changed their answer the most' },

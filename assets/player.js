@@ -312,7 +312,7 @@
         <div class="big-emoji">🎅</div>
         <div class="verdict">You're in!</div>
         <p class="muted">Look for <b>${esc(name)}</b> on the big screen.</p>
-        <div class="banner" style="width:100%">Waiting for the host to start<span class="dots"></span>
+        <div class="banner" style="width:100%">Waiting for the host to <span class="nw">start<span class="dots"></span></span>
           <button class="btn btn-ghost btn-sm sound-big" data-act="sfx" id="soundhint">${Sfx.enabled ? '🔊 Sound on (tap to mute)' : '🔇 Tap to turn sound on'}</button>
           ${G.playerCount ? `<div class="muted" style="font-weight:600;margin-top:4px">${G.playerCount} player${G.playerCount === 1 ? '' : 's'} joined so far</div>` : ''}</div>
       </div>`;
@@ -322,7 +322,7 @@
         <div class="p-label-hero">${esc(G.question.label || 'Q' + (i + 1))}</div>
         ${G.question.label ? '<div class="upper muted">question</div>' : ''}
         ${isOut ? '<div class="banner ghost" style="width:100%">👻 You\'re a Ghost of Christmas Past. Keep answering to earn points!</div>'
-          : `<div class="banner" style="width:100%">📣 Listen carefully. The question appears when the clock starts<span class="dots"></span></div>`}
+          : `<div class="banner" style="width:100%">📣 Listen! The question appears when the clock <span class="nw">starts<span class="dots"></span></span></div>`}
       </div>`;
       // a look back at the last round's awards while the host reads the next question
       const last = (G.history || []).find(h => h.q === i - 1);
@@ -335,7 +335,7 @@
       let banner = '';
       if (isOut && open) banner = `<div class="banner ghost">👻 ${mine ? `Ghost answer: <b>${mine}</b>. You can still change it.` : 'You\'re a ghost: answer for points, quickly!'}</div>`;
       else if (isOut) banner = `<div class="banner ghost">👻 ${mine ? `Ghost answer locked: <b>${mine}</b>` : 'No ghost answer this time.'}</div>`;
-      else if (G.phase === 'reading') banner = '<div class="banner">📣 Listen carefully. The clock starts when the host is ready<span class="dots"></span></div>';
+      else if (G.phase === 'reading') banner = '<div class="banner">📣 Listen! The clock starts when the host is <span class="nw">ready<span class="dots"></span></span></div>';
       else if (mine && open) banner = `<div class="banner">You picked <b>${mine}</b>. Tap a different answer to change it before the time runs out.</div>`;
       else if (mine) banner = `<div class="banner">Answers locked. You said <b>${mine}</b>. Fingers crossed 🤞</div>`;
       else if (!open) banner = '<div class="banner out">⏰ Time\'s up, no answer from you.</div>';

@@ -257,8 +257,9 @@ body.hurry::after {
 .banner.out { background: rgba(255, 77, 94, .14); color: #ffb3ba; }
 .answer-card { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; font-weight: 700; font-size: 20px; text-align: left; width: 100%; }
 .answer-card .letter { width: 40px; height: 40px; }
-.dots::after { content: '…'; animation: dots 1.4s steps(4, end) infinite; display: inline-block; width: 1em; text-align: left; overflow: hidden; vertical-align: bottom; }
-@keyframes dots { 0% { width: 0; } 100% { width: 1em; } }
+.nw { white-space: nowrap; }
+.dots::after { content: '…'; animation: dots 1.4s steps(4, end) infinite; display: inline-block; width: 1em; text-align: left; vertical-align: bottom; }
+@keyframes dots { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
 
 /* ---------- misc ---------- */
 .center-screen { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 16px; }

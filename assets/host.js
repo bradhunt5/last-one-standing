@@ -584,7 +584,7 @@
             </div>
             <div class="chips">${players.length
               ? players.map(p => `<span class="chip">${esc(p.name)}<button data-act="kick" data-id="${esc(p.id)}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join('')
-              : '<p class="muted">Waiting for players to join<span class="dots"></span></p>'}</div>
+              : '<p class="muted">Waiting for players to <span class="nw">join<span class="dots"></span></span></p>'}</div>
           </div>
         </div>
         <div class="controls">
